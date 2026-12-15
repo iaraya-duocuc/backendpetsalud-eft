@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
@@ -145,34 +146,82 @@ class IdentidadApplicationTests {
                 .password(passwordEncoder.encode(PASSWORD))
                 .rol(rol)
                 .build());
+        var propietario = rol == Rol.CLIENTE ? usuario : usuarios.save(Usuario.builder()
+                .email("cliente-de-" + rol.name() + "@petsalud.test")
+                .password(passwordEncoder.encode(PASSWORD))
+                .rol(Rol.CLIENTE)
+                .build());
         var mascota = mascotas.save(Mascota.builder()
-                .nombre("Luna").propietario(usuario).build());
-        String credenciales = json.writeValueAsString(new LoginRequest(
-                usuario.getEmail(), PASSWORD));
-        var login = mvc.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON).content(credenciales))
-                .andExpect(status().isOk()).andReturn();
-        String bearer = "Bearer " + json.readTree(login.getResponse().getContentAsString()).get("token").asText();
+                .nombre("Luna").propietario(propietario).build());
+        String bearer = iniciarSesion(usuario.getEmail());
 
         mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().is(listarUsuarios));
         mvc.perform(head("/api/usuarios").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().is(listarUsuarios));
-        mvc.perform(get("/api/usuarios/{id}", usuario.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+        mvc.perform(get("/api/usuarios/{id}", propietario.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/mascotas/{id}", mascota.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/usuarios/{id}", usuario.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+        mvc.perform(put("/api/usuarios/{id}", propietario.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Sol\"}"))
                 .andExpect(status().is(escribirPerfil));
         mvc.perform(put("/api/mascotas/{id}", mascota.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Sol\"}"))
                 .andExpect(status().is(escribirPerfil));
-        mvc.perform(post("/api/mascotas/propietario/{id}", usuario.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+        mvc.perform(post("/api/mascotas/propietario/{id}", propietario.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Luna\"}"))
                 .andExpect(status().is(escribirPerfil));
         mvc.perform(delete("/api/mascotas/{id}", mascota.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().is(eliminarMascota));
         mvc.perform(delete("/api/usuarios/{id}", Long.MAX_VALUE).header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().is(eliminarUsuario));
+    }
+
+    @Test
+    void clienteSoloAccedeASuPerfilYSusMascotas() throws Exception {
+        var cliente = usuarios.save(Usuario.builder().email("propietario@petsalud.test")
+                .password(passwordEncoder.encode(PASSWORD)).rol(Rol.CLIENTE).build());
+        var tercero = usuarios.save(Usuario.builder().email("tercero@petsalud.test")
+                .password(passwordEncoder.encode(PASSWORD)).rol(Rol.CLIENTE).build());
+        var mascotaAjena = mascotas.save(Mascota.builder().nombre("Luna").propietario(tercero).build());
+        String bearer = iniciarSesion(cliente.getEmail());
+
+        mvc.perform(get("/api/usuarios/{id}", tercero.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/usuarios/{id}", tercero.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Otro\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/mascotas/propietario/{id}", tercero.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/mascotas/propietario/{id}", tercero.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Sol\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/mascotas/{id}", mascotaAjena.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+        mvc.perform(put("/api/mascotas/{id}", mascotaAjena.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Sol\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/mascotas/{id}", mascotaAjena.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/mascotas/propietario/{id}", cliente.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Mascota.builder().id(mascotaAjena.getId())
+                                .nombre("Sol").propietario(tercero).build())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(not(mascotaAjena.getId().intValue())))
+                .andExpect(jsonPath("$.propietario.id").value(cliente.getId().intValue()));
+        mvc.perform(get("/api/mascotas/propietario/{id}", cliente.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nombre").value("Sol"));
+        assertThat(mascotas.findById(mascotaAjena.getId()).orElseThrow().getNombre()).isEqualTo("Luna");
+    }
+
+    private String iniciarSesion(String email) throws Exception {
+        String credenciales = json.writeValueAsString(new LoginRequest(email, PASSWORD));
+        var login = mvc.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON).content(credenciales))
+                .andExpect(status().isOk()).andReturn();
+        return "Bearer " + json.readTree(login.getResponse().getContentAsString()).get("token").asText();
     }
 }
