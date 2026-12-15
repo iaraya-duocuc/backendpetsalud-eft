@@ -13,6 +13,12 @@ Para iniciar el backend principal cuando MySQL esté listo:
 sh ./mvnw spring-boot:run
 ```
 
+## Sucursales y disponibilidad
+
+En el backend principal, usa HTTP Basic para consultar `GET /api/sucursales` y `GET /api/sucursales/{id}/disponibilidad?veterinarioId=1&fecha=AAAA-MM-DD`.
+
+Como `ADMIN`, antes de cada POST obtén la cookie y el token en `GET /api/sucursales/csrf`. Envía ambos con el nombre de encabezado indicado en `headerName` para el token. Envía `nombre`, `direccion`, `comuna` y `region` a `/api/sucursales`, o `veterinarioId` e `inicio` a `/api/sucursales/{id}/disponibilidad`. Los bloques duran 30 minutos y se expresan en hora de Santiago, por ejemplo `2027-01-15T09:00:00`.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.
