@@ -1,62 +1,98 @@
 package com.petsalud.backendpetsalud.service;
 
 import com.petsalud.backendpetsalud.entity.Producto;
+import com.petsalud.backendpetsalud.entity.StockSucursal;
+import com.petsalud.backendpetsalud.entity.Sucursal;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.entity.Venta;
 import com.petsalud.backendpetsalud.repository.ProductoRepository;
+import com.petsalud.backendpetsalud.repository.StockSucursalRepository;
+import com.petsalud.backendpetsalud.repository.SucursalRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import com.petsalud.backendpetsalud.repository.VentaRepository;
-import com.petsalud.backendpetsalud.service.VentaService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class VentaServiceImpl implements VentaService {
 
-    @Autowired
-    private VentaRepository ventaRepository;
+    private final VentaRepository ventaRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final ProductoRepository productoRepository;
+    private final SucursalRepository sucursales;
+    private final StockSucursalRepository stockSucursal;
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
-
-    @Autowired
-    private ProductoRepository productoRepository;
+    public VentaServiceImpl(VentaRepository ventaRepository, UsuarioRepository usuarioRepository,
+                            ProductoRepository productoRepository, SucursalRepository sucursales,
+                            StockSucursalRepository stockSucursal) {
+        this.ventaRepository = ventaRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.productoRepository = productoRepository;
+        this.sucursales = sucursales;
+        this.stockSucursal = stockSucursal;
+    }
 
     @Override
-    public Venta realizarVenta(Long usuarioId, List<Long> productosIds) {
-        Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
-
-        List<Producto> productos = productoRepository.findAllById(productosIds);
-
-        if (productos.size() != productosIds.size()) {
-            throw new IllegalArgumentException("Algunos productos no fueron encontrados");
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public Venta realizarVenta(Long usuarioId, Long sucursalId, List<Long> productosIds) {
+        if (productosIds == null || productosIds.isEmpty()
+                || productosIds.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica al menos un producto válido");
         }
+        Usuario usuario = usuarioRepository.findById(usuarioId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        // El mismo bloqueo protege los ajustes administrativos y las ventas de esta sucursal.
+        Sucursal sucursal = sucursales.buscarParaActualizar(sucursalId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Sucursal no encontrada"));
+        Map<Long, Integer> cantidades = productosIds.stream()
+                .collect(Collectors.toMap(Function.identity(), id -> 1, Integer::sum));
+        Map<Long, Producto> productos = productoRepository.findAllById(cantidades.keySet()).stream()
+                .collect(Collectors.toMap(Producto::getId, Function.identity()));
+        if (productos.size() != cantidades.size()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Algunos productos no fueron encontrados");
+        }
+        Map<Long, StockSucursal> existencias = stockSucursal
+                .findBySucursalIdAndProductoIdIn(sucursalId, cantidades.keySet()).stream()
+                .collect(Collectors.toMap(existencia -> existencia.getProducto().getId(), Function.identity()));
 
         BigDecimal total = BigDecimal.ZERO;
-        for (Producto producto : productos) {
-            if (producto.getStock() <= 0) {
-                throw new IllegalArgumentException("El producto " + producto.getNombre() + " no tiene stock disponible");
+        for (Map.Entry<Long, Integer> item : cantidades.entrySet()) {
+            Long productoId = item.getKey();
+            int cantidad = item.getValue();
+            Producto producto = productos.get(productoId);
+            StockSucursal existencia = existencias.get(productoId);
+            if (existencia == null || existencia.getCantidad() < cantidad) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Stock insuficiente en la sucursal para el producto " + productoId);
             }
-            // Restar stock
-            producto.setStock(producto.getStock() - 1);
-            productoRepository.save(producto);
-
-            total = total.add(producto.getPrecio());
+            if (producto.getPrecio() == null || producto.getPrecio().signum() < 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El producto " + productoId + " no tiene un precio válido");
+            }
+            total = total.add(producto.getPrecio().multiply(BigDecimal.valueOf(cantidad)));
         }
+        cantidades.forEach((id, cantidad) -> {
+            StockSucursal existencia = existencias.get(id);
+            existencia.actualizarCantidad(existencia.getCantidad() - cantidad);
+        });
 
         Venta venta = Venta.builder()
                 .usuario(usuario)
-                .productos(productos)
+                .sucursal(sucursal)
+                .productos(productosIds.stream().map(productos::get).toList())
                 .total(total)
                 .fecha(LocalDateTime.now())
                 .build();
-
         return ventaRepository.save(venta);
     }
 

@@ -1,6 +1,8 @@
 package com.petsalud.backendpetsalud.entity;
 
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,7 +32,13 @@ public class Venta {
     // Relaciones
     @ManyToOne
     @JoinColumn(name = "usuario_id")
+    @JsonIncludeProperties({"id", "nombre", "apellido"})
     private Usuario usuario;
+
+    @ManyToOne
+    @JoinColumn(name = "sucursal_id")
+    @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
+    private Sucursal sucursal;
 
     @ManyToMany
     @JoinTable(

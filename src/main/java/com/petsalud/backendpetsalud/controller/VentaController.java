@@ -17,8 +17,9 @@ public class VentaController {
     @PostMapping
     public ResponseEntity<Venta> realizarVenta(
             @RequestParam Long usuarioId,
+            @RequestParam Long sucursalId,
             @RequestBody List<Long> productosIds) {
-        Venta nuevaVenta = ventaService.realizarVenta(usuarioId, productosIds);
+        Venta nuevaVenta = ventaService.realizarVenta(usuarioId, sucursalId, productosIds);
         return ResponseEntity.ok(nuevaVenta);
     }
 

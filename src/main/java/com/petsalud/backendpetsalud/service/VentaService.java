@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface VentaService {
-    Venta realizarVenta(Long usuarioId, List<Long> productosIds);
+    Venta realizarVenta(Long usuarioId, Long sucursalId, List<Long> productosIds);
     Optional<Venta> obtenerVentaPorId(Long id);
     List<Venta> listarVentasPorUsuario(Long usuarioId);
     List<Venta> listarTodasLasVentas();

@@ -35,6 +35,10 @@ El autor veterinario o un administrador puede editar la atención. Antes de escr
 
 Consulta `GET /api/sucursales/{sucursalId}/stock` con HTTP Basic. Añade `?cantidad=5` para ver existencias inferiores a cinco unidades, o `/{productoId}` para consultar un producto. Como `ADMIN`, fija la cantidad con `PUT /api/sucursales/{sucursalId}/stock/{productoId}` y el JSON `{"cantidad": 10}`. Obtén antes la cookie y el token CSRF en `GET /api/sucursales/csrf`.
 
+## Ventas
+
+Envía `POST /api/ventas?usuarioId=1&sucursalId=1` con un arreglo de identificadores de productos, por ejemplo `[2, 2, 3]`. Cada aparición equivale a una unidad. Usa HTTP Basic y obtén la cookie y el token CSRF en `GET /api/citas/csrf`. Si falta stock en esa sucursal, la API devuelve `409` sin registrar la venta ni descontar unidades.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.
