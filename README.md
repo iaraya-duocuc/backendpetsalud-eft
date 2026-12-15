@@ -19,6 +19,10 @@ En el backend principal, usa HTTP Basic para consultar `GET /api/sucursales` y `
 
 Como `ADMIN`, antes de cada POST obtén la cookie y el token en `GET /api/sucursales/csrf`. Envía ambos con el nombre de encabezado indicado en `headerName` para el token. Envía `nombre`, `direccion`, `comuna` y `region` a `/api/sucursales`, o `veterinarioId` e `inicio` a `/api/sucursales/{id}/disponibilidad`. Los bloques duran 30 minutos y se expresan en hora de Santiago, por ejemplo `2027-01-15T09:00:00`.
 
+## Reserva de citas
+
+Escoge un bloque publicado y envía `POST /api/citas` con `mascotaId`, `veterinarioId`, `fechaHora` y `motivo` como parámetros. Puedes enviar `sucursalId` para confirmar la sucursal. Usa HTTP Basic y obtén la cookie y el token CSRF en `GET /api/citas/csrf` antes de cada escritura. Si el horario está ocupado o no está habilitado, la API devuelve `409`. Para cancelar la cita, usa `PUT /api/citas/{id}/estado?estado=Cancelada`.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.

@@ -46,6 +46,10 @@ public class HorarioVeterinario {
         return id;
     }
 
+    public Sucursal getSucursal() {
+        return sucursal;
+    }
+
     public LocalDateTime getInicio() {
         return inicio;
     }

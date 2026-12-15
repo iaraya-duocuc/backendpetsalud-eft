@@ -1,5 +1,6 @@
 package com.petsalud.backendpetsalud.service;
 
+import com.petsalud.backendpetsalud.entity.Cita;
 import com.petsalud.backendpetsalud.entity.HorarioVeterinario;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Sucursal;
@@ -21,8 +22,8 @@ import java.util.List;
 @Service
 public class AgendaVeterinariaService {
 
-    private static final int MINUTOS_POR_BLOQUE = 30;
-    private static final ZoneId ZONA_CLINICA = ZoneId.of("America/Santiago");
+    static final int MINUTOS_POR_BLOQUE = 30;
+    static final ZoneId ZONA_CLINICA = ZoneId.of("America/Santiago");
 
     private final SucursalRepository sucursales;
     private final HorarioVeterinarioRepository horarios;
@@ -76,7 +77,7 @@ public class AgendaVeterinariaService {
                 .findByVeterinarioIdAndFechaHoraGreaterThanAndFechaHoraLessThan(
                         veterinarioId, desde.minusMinutes(MINUTOS_POR_BLOQUE), hasta)
                 .stream()
-                .filter(cita -> !"Cancelada".equalsIgnoreCase(cita.getEstado()))
+                .filter(cita -> !Cita.esEstadoCancelado(cita.getEstado()))
                 .map(cita -> cita.getFechaHora())
                 .toList();
         return horarios.findBySucursalIdAndVeterinarioIdAndInicioGreaterThanEqualAndInicioLessThanOrderByInicio(

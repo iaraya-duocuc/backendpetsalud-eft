@@ -3,7 +3,9 @@ package com.petsalud.backendpetsalud.controller;
 import com.petsalud.backendpetsalud.entity.Cita;
 import com.petsalud.backendpetsalud.service.CitaService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -15,14 +17,19 @@ public class CitaController {
     @Autowired
     private CitaService citaService;
 
+    @GetMapping("/csrf")
+    public CsrfToken obtenerCsrf(CsrfToken csrf) {
+        return csrf;
+    }
+
     @PostMapping
     public ResponseEntity<Cita> agendarCita(
             @RequestParam Long mascotaId,
             @RequestParam Long veterinarioId,
-            @RequestParam String fechaHora, // Formato ISO 8601
+            @RequestParam(required = false) Long sucursalId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime fechaHora,
             @RequestParam String motivo) {
-        LocalDateTime fechaHoraParsed = LocalDateTime.parse(fechaHora);
-        Cita nuevaCita = citaService.agendarCita(mascotaId, veterinarioId, fechaHoraParsed, motivo);
+        Cita nuevaCita = citaService.agendarCita(mascotaId, veterinarioId, sucursalId, fechaHora, motivo);
         return ResponseEntity.ok(nuevaCita);
     }
 
