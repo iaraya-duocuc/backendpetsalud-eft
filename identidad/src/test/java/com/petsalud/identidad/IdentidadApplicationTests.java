@@ -1,11 +1,18 @@
 package com.petsalud.identidad;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.petsalud.identidad.controller.AuthController.LoginRequest;
+import com.petsalud.identidad.entity.Mascota;
+import com.petsalud.identidad.entity.Rol;
+import com.petsalud.identidad.entity.Usuario;
+import com.petsalud.identidad.repository.MascotaRepository;
 import com.petsalud.identidad.repository.UsuarioRepository;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -19,8 +26,11 @@ import java.time.Instant;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -51,8 +61,11 @@ class IdentidadApplicationTests {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private MascotaRepository mascotas;
+
     @Test
-    @WithMockUser
+    @WithMockUser(authorities = "ADMIN")
     void exponeUsuariosYMascotas() throws Exception {
         mvc.perform(get("/api/usuarios"))
                 .andExpect(status().isOk())
@@ -116,5 +129,50 @@ class IdentidadApplicationTests {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, "Bearer " + vencido))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "CLIENTE, 403, 204, 200, 403",
+            "VETERINARIO, 403, 403, 403, 403",
+            "ADMIN, 200, 204, 200, 204"
+    })
+    void aplicaPermisosPorRolConJwtReal(Rol rol, int listarUsuarios, int eliminarMascota,
+                                       int escribirPerfil, int eliminarUsuario)
+            throws Exception {
+        var usuario = usuarios.save(Usuario.builder()
+                .email("rol-" + rol.name() + "@petsalud.test")
+                .password(passwordEncoder.encode(PASSWORD))
+                .rol(rol)
+                .build());
+        var mascota = mascotas.save(Mascota.builder()
+                .nombre("Luna").propietario(usuario).build());
+        String credenciales = json.writeValueAsString(new LoginRequest(
+                usuario.getEmail(), PASSWORD));
+        var login = mvc.perform(post("/api/login").contentType(MediaType.APPLICATION_JSON).content(credenciales))
+                .andExpect(status().isOk()).andReturn();
+        String bearer = "Bearer " + json.readTree(login.getResponse().getContentAsString()).get("token").asText();
+
+        mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().is(listarUsuarios));
+        mvc.perform(head("/api/usuarios").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().is(listarUsuarios));
+        mvc.perform(get("/api/usuarios/{id}", usuario.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/mascotas/{id}", mascota.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/usuarios/{id}", usuario.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Sol\"}"))
+                .andExpect(status().is(escribirPerfil));
+        mvc.perform(put("/api/mascotas/{id}", mascota.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Sol\"}"))
+                .andExpect(status().is(escribirPerfil));
+        mvc.perform(post("/api/mascotas/propietario/{id}", usuario.getId()).header(HttpHeaders.AUTHORIZATION, bearer)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nombre\":\"Luna\"}"))
+                .andExpect(status().is(escribirPerfil));
+        mvc.perform(delete("/api/mascotas/{id}", mascota.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().is(eliminarMascota));
+        mvc.perform(delete("/api/usuarios/{id}", Long.MAX_VALUE).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().is(eliminarUsuario));
     }
 }

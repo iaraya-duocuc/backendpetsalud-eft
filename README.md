@@ -26,6 +26,12 @@ java -jar identidad/target/identidad-0.0.1-SNAPSHOT.jar \
 
 Registra un cliente en `POST /api/usuarios/registro` e inicia sesión en `POST /api/login`. Ambos reciben `email` y `password` en JSON. Usa el `token` de la respuesta como `Authorization: Bearer <token>`.
 
+- **ADMIN** puede listar y eliminar usuarios, editar perfiles y gestionar mascotas.
+- **CLIENTE** puede consultar y editar perfiles y gestionar mascotas.
+- **VETERINARIO** puede consultar perfiles individuales y mascotas.
+
+La validación de propiedad de los recursos se añade en el siguiente incremento.
+
 ## Pruebas
 
 ```bash
