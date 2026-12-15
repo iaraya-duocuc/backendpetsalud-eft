@@ -23,6 +23,14 @@ Como `ADMIN`, antes de cada POST obtén la cookie y el token en `GET /api/sucurs
 
 Escoge un bloque publicado y envía `POST /api/citas` con `mascotaId`, `veterinarioId`, `fechaHora` y `motivo` como parámetros. Puedes enviar `sucursalId` para confirmar la sucursal. Usa HTTP Basic y obtén la cookie y el token CSRF en `GET /api/citas/csrf` antes de cada escritura. Si el horario está ocupado o no está habilitado, la API devuelve `409`. Para cancelar la cita, usa `PUT /api/citas/{id}/estado?estado=Cancelada`.
 
+## Expedientes médicos
+
+Consulta el historial en `GET /api/expedientes/mascota/{mascotaId}` con HTTP Basic. Un cliente solo puede consultar el de sus mascotas.
+
+Para registrar una atención, envía `POST /api/expedientes?mascotaId=1&veterinarioId=2`. Usa `PUT /api/expedientes/{id}` para reemplazar los datos clínicos. Envía los campos `descripcion`, `diagnostico`, `tratamiento`, `vacunaciones` y `resultadosLaboratorio`. Los campos opcionales `fechaProximoControl`, `fechaProximaVacuna` y `fechaProximaDesparasitacion` usan `AAAA-MM-DD`.
+
+El autor veterinario o un administrador puede editar la atención. Antes de escribir, obtén la cookie y el token CSRF en `GET /api/citas/csrf`.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.

@@ -1,5 +1,7 @@
 package com.petsalud.backendpetsalud.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,11 +36,14 @@ public class Mascota {
     // Relaciones
     @ManyToOne
     @JoinColumn(name = "usuario_id")
+    @JsonIgnoreProperties({"password", "mascotas", "ventas", "recompensas", "notificaciones",
+            "hibernateLazyInitializer", "handler"})
     private Usuario propietario;
 
     @OneToMany(mappedBy = "mascota", cascade = CascadeType.ALL)
     private List<Cita> citas;
 
     @OneToMany(mappedBy = "mascota", cascade = CascadeType.ALL)
+    @JsonIgnore
     private List<ExpedienteMedico> expedientesMedicos;
 }

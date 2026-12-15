@@ -1,5 +1,6 @@
 package com.petsalud.backendpetsalud.security;
 
+import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -14,6 +15,14 @@ public class UsuarioDetails implements UserDetails {
 
     public UsuarioDetails(Usuario usuario) {
         this.usuario = usuario;
+    }
+
+    public Long getId() {
+        return usuario.getId();
+    }
+
+    public Rol getRol() {
+        return usuario.getRol();
     }
 
     @Override

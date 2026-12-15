@@ -8,5 +8,5 @@ import java.util.List;
 
 @Repository
 public interface ExpedienteMedicoRepository extends JpaRepository<ExpedienteMedico, Long> {
-    List<ExpedienteMedico> findByMascotaId(Long mascotaId);
+    List<ExpedienteMedico> findByMascotaIdOrderByFechaDescIdDesc(Long mascotaId);
 }
