@@ -16,6 +16,10 @@ public class UsuarioDetails implements UserDetails {
         this.usuario = usuario;
     }
 
+    public Long getId() {
+        return usuario.getId();
+    }
+
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return Collections.singleton(new SimpleGrantedAuthority(usuario.getRol().name()));

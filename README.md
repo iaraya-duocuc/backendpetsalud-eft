@@ -19,9 +19,12 @@ Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y
 
 ```bash
 sh ./mvnw -f identidad/pom.xml package
+export PETSALUD_JWT_SECRET="$(openssl rand -base64 32)"
 java -jar identidad/target/identidad-0.0.1-SNAPSHOT.jar \
   --spring.config.additional-location=file:./src/main/resources/application.properties
 ```
+
+Registra un cliente en `POST /api/usuarios/registro` e inicia sesión en `POST /api/login`. Ambos reciben `email` y `password` en JSON. Usa el `token` de la respuesta como `Authorization: Bearer <token>`.
 
 ## Pruebas
 

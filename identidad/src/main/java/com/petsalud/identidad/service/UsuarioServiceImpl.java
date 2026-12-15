@@ -1,10 +1,16 @@
 package com.petsalud.identidad.service;
 
+import com.petsalud.identidad.entity.Rol;
 import com.petsalud.identidad.entity.Usuario;
 import com.petsalud.identidad.repository.UsuarioRepository;
 import com.petsalud.identidad.service.UsuarioService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.List;
 import java.util.Optional;
@@ -12,17 +18,39 @@ import java.util.Optional;
 @Service
 public class UsuarioServiceImpl implements UsuarioService {
 
-    @Autowired
-    private UsuarioRepository usuarioRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public UsuarioServiceImpl(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+        this.usuarioRepository = usuarioRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     @Override
     public Usuario registrarUsuario(Usuario usuario) {
-        // Verificar si el email ya está registrado
-        Optional<Usuario> usuarioExistente = usuarioRepository.findByEmail(usuario.getEmail());
-        if (usuarioExistente.isPresent()) {
-            throw new IllegalArgumentException("El email ya está registrado");
+        String email = usuario.getEmail();
+        String password = usuario.getPassword();
+        if (email == null || email.length() > 255 || !email.matches("[^@\\s]+@[^@\\s]+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Correo inválido");
         }
-        return usuarioRepository.save(usuario);
+        if (password == null || password.length() < 8
+                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contraseña inválida");
+        }
+        if (usuarioRepository.existsByEmail(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado");
+        }
+        usuario.setId(null);
+        usuario.setRol(Rol.CLIENTE);
+        usuario.setPassword(passwordEncoder.encode(password));
+        try {
+            return usuarioRepository.saveAndFlush(usuario);
+        } catch (DataIntegrityViolationException exception) {
+            if (usuarioRepository.existsByEmail(email)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El correo ya está registrado");
+            }
+            throw exception;
+        }
     }
 
     @Override
