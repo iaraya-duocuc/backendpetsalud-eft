@@ -30,8 +30,6 @@ Registra un cliente en `POST /api/usuarios/registro` e inicia sesión en `POST /
 - **CLIENTE** puede consultar y editar perfiles y gestionar mascotas.
 - **VETERINARIO** puede consultar perfiles individuales y mascotas.
 
-La validación de propiedad de los recursos se añade en el siguiente incremento.
-
 ## Pruebas
 
 ```bash
