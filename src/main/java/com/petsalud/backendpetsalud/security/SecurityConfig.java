@@ -34,6 +34,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/sucursales/csrf").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/sucursales", "/api/sucursales/*/disponibilidad")
                         .hasAuthority("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/sucursales/*/stock/*").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/expedientes").hasAnyAuthority("ADMIN", "VETERINARIO")
                         .requestMatchers(HttpMethod.PUT, "/api/expedientes/*").hasAnyAuthority("ADMIN", "VETERINARIO")
                         .requestMatchers(HttpMethod.DELETE, "/api/expedientes/*").hasAuthority("ADMIN")

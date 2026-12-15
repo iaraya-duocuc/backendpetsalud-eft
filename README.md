@@ -31,6 +31,10 @@ Para registrar una atención, envía `POST /api/expedientes?mascotaId=1&veterina
 
 El autor veterinario o un administrador puede editar la atención. Antes de escribir, obtén la cookie y el token CSRF en `GET /api/citas/csrf`.
 
+## Stock por sucursal
+
+Consulta `GET /api/sucursales/{sucursalId}/stock` con HTTP Basic. Añade `?cantidad=5` para ver existencias inferiores a cinco unidades, o `/{productoId}` para consultar un producto. Como `ADMIN`, fija la cantidad con `PUT /api/sucursales/{sucursalId}/stock/{productoId}` y el JSON `{"cantidad": 10}`. Obtén antes la cookie y el token CSRF en `GET /api/sucursales/csrf`.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.
