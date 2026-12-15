@@ -39,6 +39,12 @@ Consulta `GET /api/sucursales/{sucursalId}/stock` con HTTP Basic. Añade `?canti
 
 Envía `POST /api/ventas?usuarioId=1&sucursalId=1` con un arreglo de identificadores de productos, por ejemplo `[2, 2, 3]`. Cada aparición equivale a una unidad. Usa HTTP Basic y obtén la cookie y el token CSRF en `GET /api/citas/csrf`. Si falta stock en esa sucursal, la API devuelve `409` sin registrar la venta ni descontar unidades.
 
+## Reposición de stock
+
+Como `ADMIN`, crea un proveedor con `POST /api/proveedores` y el JSON `{"nombre": "Distribuidora veterinaria"}`. Para un producto con stock registrado, configura `PUT /api/sucursales/{sucursalId}/stock/{productoId}/reposicion` con `{"proveedorId": 1, "umbral": 5, "cantidadPedido": 10}`.
+
+Consulta `GET /api/sucursales/{sucursalId}/pedidos-proveedor`. Se genera un pedido pendiente cuando la existencia queda por debajo del umbral. Confirma su recepción con `PUT /api/sucursales/{sucursalId}/pedidos-proveedor/{pedidoId}/recepcion` para sumar las unidades. Usa HTTP Basic y, antes de escribir, obtén la cookie y el token en `GET /api/sucursales/csrf`.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.

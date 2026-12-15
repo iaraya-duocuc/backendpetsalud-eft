@@ -32,15 +32,17 @@ public class VentaServiceImpl implements VentaService {
     private final ProductoRepository productoRepository;
     private final SucursalRepository sucursales;
     private final StockSucursalRepository stockSucursal;
+    private final ReposicionService reposicion;
 
     public VentaServiceImpl(VentaRepository ventaRepository, UsuarioRepository usuarioRepository,
                             ProductoRepository productoRepository, SucursalRepository sucursales,
-                            StockSucursalRepository stockSucursal) {
+                            StockSucursalRepository stockSucursal, ReposicionService reposicion) {
         this.ventaRepository = ventaRepository;
         this.usuarioRepository = usuarioRepository;
         this.productoRepository = productoRepository;
         this.sucursales = sucursales;
         this.stockSucursal = stockSucursal;
+        this.reposicion = reposicion;
     }
 
     @Override
@@ -84,6 +86,7 @@ public class VentaServiceImpl implements VentaService {
         cantidades.forEach((id, cantidad) -> {
             StockSucursal existencia = existencias.get(id);
             existencia.actualizarCantidad(existencia.getCantidad() - cantidad);
+            reposicion.generarSiCorresponde(existencia);
         });
 
         Venta venta = Venta.builder()

@@ -20,12 +20,14 @@ public class StockSucursalService {
     private final StockSucursalRepository stock;
     private final SucursalRepository sucursales;
     private final ProductoRepository productos;
+    private final ReposicionService reposicion;
 
     public StockSucursalService(StockSucursalRepository stock, SucursalRepository sucursales,
-                                ProductoRepository productos) {
+                                ProductoRepository productos, ReposicionService reposicion) {
         this.stock = stock;
         this.sucursales = sucursales;
         this.productos = productos;
+        this.reposicion = reposicion;
     }
 
     @Transactional(readOnly = true)
@@ -62,7 +64,9 @@ public class StockSucursalService {
         StockSucursal existencia = stock.findBySucursalIdAndProductoId(sucursalId, productoId)
                 .orElseGet(() -> new StockSucursal(sucursal, producto, cantidad));
         existencia.actualizarCantidad(cantidad);
-        return respuesta(sucursalId, stock.save(existencia));
+        StockSucursal guardada = stock.save(existencia);
+        reposicion.generarSiCorresponde(guardada);
+        return respuesta(sucursalId, guardada);
     }
 
     private Existencia respuesta(Long sucursalId, StockSucursal existencia) {

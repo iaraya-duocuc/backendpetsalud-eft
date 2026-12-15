@@ -33,6 +33,13 @@ public class StockSucursal {
     @Column(nullable = false)
     private int cantidad;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "proveedor_id")
+    private Proveedor proveedor;
+
+    private Integer umbral;
+    private Integer cantidadPedido;
+
     protected StockSucursal() {
     }
 
@@ -40,6 +47,28 @@ public class StockSucursal {
         this.sucursal = sucursal;
         this.producto = producto;
         this.cantidad = cantidad;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Proveedor getProveedor() {
+        return proveedor;
+    }
+
+    public Integer getUmbral() {
+        return umbral;
+    }
+
+    public Integer getCantidadPedido() {
+        return cantidadPedido;
+    }
+
+    public void configurarReposicion(Proveedor proveedor, int umbral, int cantidadPedido) {
+        this.proveedor = proveedor;
+        this.umbral = umbral;
+        this.cantidadPedido = cantidadPedido;
     }
 
     public Producto getProducto() {
