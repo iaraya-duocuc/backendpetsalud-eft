@@ -20,9 +20,14 @@ public class NotificacionController {
     private NotificacionService notificacionService;
 
     @PostMapping("/usuario/{usuarioId}")
-    public ResponseEntity<Notificacion> enviarNotificacion(@PathVariable Long usuarioId, @RequestBody Notificacion notificacion) {
-        Notificacion nuevaNotificacion = notificacionService.enviarNotificacion(usuarioId, notificacion);
-        return ResponseEntity.ok(nuevaNotificacion);
+    public ResponseEntity<Notificacion> enviarNotificacion(@PathVariable Long usuarioId, @RequestBody Aviso aviso) {
+        return ResponseEntity.ok(notificacionService.enviarNotificacion(usuarioId, aviso.tipo(), aviso.mensaje()));
+    }
+
+    @PostMapping("/clientes")
+    @ResponseStatus(HttpStatus.CREATED)
+    public Publicacion publicarParaClientes(@RequestBody Aviso aviso) {
+        return new Publicacion(notificacionService.publicarParaClientes(aviso.tipo(), aviso.mensaje()));
     }
 
     @GetMapping("/{id}")
@@ -67,6 +72,9 @@ public class NotificacionController {
         });
         return ResponseEntity.noContent().build();
     }
+
+    public record Aviso(String tipo, String mensaje) {}
+    public record Publicacion(int destinatarios) {}
 
     private void verificarDestinatario(Notificacion notificacion, UsuarioDetails actor) {
         verificarAcceso(notificacion.getUsuario() == null ? null : notificacion.getUsuario().getId(), actor);

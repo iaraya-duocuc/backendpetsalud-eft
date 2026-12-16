@@ -59,6 +59,10 @@ Cada venta confirmada a un cliente abona un punto por cada $1.000 completos, inc
 
 A las 09:00 (hora de Santiago), el backend revisa las fechas de control, vacunación y desparasitación de hoy y los próximos tres días. Consulta los avisos con HTTP Basic en `GET /api/notificaciones/usuario/{id}/no-leidas`. Para marcar un aviso como leído, usa `PUT /api/notificaciones/{id}/leida` con la cookie y el token de `GET /api/citas/csrf`.
 
+## Avisos para clientes
+
+Como `ADMIN`, envía `POST /api/notificaciones/usuario/{id}` para publicar a un cliente o `POST /api/notificaciones/clientes` para publicar a todos. Envía `tipo` (`PROMOCION`, `ADOPCION` o `EVENTO`) y `mensaje` en JSON. Usa HTTP Basic y obtén la cookie y el token CSRF en `GET /api/citas/csrf`. Los clientes reciben el aviso en su bandeja de notificaciones.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.
