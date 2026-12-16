@@ -9,7 +9,7 @@ docker build -t petsalud-db ./db_petsalud
 docker run -d --name petsalud-db -p 127.0.0.1:3306:3306 petsalud-db
 ```
 
-El Dockerfile crea `letrasypapeles_db` y el usuario con el que se conecta el backend. Si el contenedor ya existe y está detenido, ejecuta `docker start petsalud-db`. Consulta `docker logs petsalud-db` para comprobar que MySQL está listo.
+El Dockerfile crea `letrasypapeles_db` y el usuario con el que se conecta el backend. Si el contenedor ya existe y está detenido, ejecuta `docker start petsalud-db`. 
 
 ## 2. Inicia ambos servicios
 
