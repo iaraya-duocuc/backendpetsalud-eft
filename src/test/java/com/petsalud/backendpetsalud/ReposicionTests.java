@@ -143,7 +143,7 @@ class ReposicionTests {
         jdbc.execute("alter table venta_productos add constraint ck_reposicion_prueba check (producto_id <> "
                 + producto.getId() + ")");
         try {
-            assertThatThrownBy(() -> ventas.realizarVenta(cliente.getId(), santiago.getId(), List.of(producto.getId())))
+            assertThatThrownBy(() -> ventas.realizarVenta(cliente.getId(), santiago.getId(), List.of(producto.getId()), List.of()))
                     .isInstanceOf(DataIntegrityViolationException.class);
         } finally {
             jdbc.execute("alter table venta_productos drop constraint ck_reposicion_prueba");

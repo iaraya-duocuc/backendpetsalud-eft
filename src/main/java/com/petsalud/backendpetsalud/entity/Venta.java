@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @Entity
-@Table(name = "ventas")
+@Table(name = "ventas", indexes = @Index(name = "ix_ventas_sucursal_fecha", columnList = "sucursal_id, fecha"))
 @Data
 @Builder
 @NoArgsConstructor
@@ -47,4 +47,12 @@ public class Venta {
             inverseJoinColumns = @JoinColumn(name = "producto_id")
     )
     private List<Producto> productos;
+
+    @ManyToMany
+    @JoinTable(
+            name = "venta_servicios",
+            joinColumns = @JoinColumn(name = "venta_id"),
+            inverseJoinColumns = @JoinColumn(name = "servicio_id")
+    )
+    private List<ServicioClinica> servicios;
 }

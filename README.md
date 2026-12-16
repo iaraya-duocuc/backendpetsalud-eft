@@ -39,6 +39,12 @@ Consulta `GET /api/sucursales/{sucursalId}/stock` con HTTP Basic. Añade `?canti
 
 Envía `POST /api/ventas?usuarioId=1&sucursalId=1` con un arreglo de identificadores de productos, por ejemplo `[2, 2, 3]`. Cada aparición equivale a una unidad. Usa HTTP Basic y obtén la cookie y el token CSRF en `GET /api/citas/csrf`. Si falta stock en esa sucursal, la API devuelve `409` sin registrar la venta ni descontar unidades.
 
+Para vender servicios, registra el catálogo con `POST /api/servicios` como `ADMIN` y envía `nombre` y `precio` en JSON. Añade `&servicioId=1&servicioId=2` a la venta. Envía `[]` como cuerpo si solo vendes servicios. Consulta el catálogo con `GET /api/servicios`.
+
+## Reportes de compra
+
+Como `ADMIN`, consulta `GET /api/reportes/ventas?sucursalId=1&desde=AAAA-MM-DD&hasta=AAAA-MM-DD`. Ambas fechas se incluyen. El reporte ordena productos y servicios por unidades vendidas y muestra la cantidad de compras y el monto total de cada día con ventas.
+
 ## Reposición de stock
 
 Como `ADMIN`, crea un proveedor con `POST /api/proveedores` y el JSON `{"nombre": "Distribuidora veterinaria"}`. Para un producto con stock registrado, configura `PUT /api/sucursales/{sucursalId}/stock/{productoId}/reposicion` con `{"proveedorId": 1, "umbral": 5, "cantidadPedido": 10}`.

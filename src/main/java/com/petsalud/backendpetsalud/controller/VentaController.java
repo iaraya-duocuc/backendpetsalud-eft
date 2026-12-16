@@ -18,8 +18,9 @@ public class VentaController {
     public ResponseEntity<Venta> realizarVenta(
             @RequestParam Long usuarioId,
             @RequestParam Long sucursalId,
+            @RequestParam(name = "servicioId", defaultValue = "") List<Long> serviciosIds,
             @RequestBody List<Long> productosIds) {
-        Venta nuevaVenta = ventaService.realizarVenta(usuarioId, sucursalId, productosIds);
+        Venta nuevaVenta = ventaService.realizarVenta(usuarioId, sucursalId, productosIds, serviciosIds);
         return ResponseEntity.ok(nuevaVenta);
     }
 

@@ -1,11 +1,13 @@
 package com.petsalud.backendpetsalud.service;
 
 import com.petsalud.backendpetsalud.entity.Producto;
+import com.petsalud.backendpetsalud.entity.ServicioClinica;
 import com.petsalud.backendpetsalud.entity.StockSucursal;
 import com.petsalud.backendpetsalud.entity.Sucursal;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.entity.Venta;
 import com.petsalud.backendpetsalud.repository.ProductoRepository;
+import com.petsalud.backendpetsalud.repository.ServicioClinicaRepository;
 import com.petsalud.backendpetsalud.repository.StockSucursalRepository;
 import com.petsalud.backendpetsalud.repository.SucursalRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
@@ -23,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class VentaServiceImpl implements VentaService {
@@ -33,24 +36,27 @@ public class VentaServiceImpl implements VentaService {
     private final SucursalRepository sucursales;
     private final StockSucursalRepository stockSucursal;
     private final ReposicionService reposicion;
+    private final ServicioClinicaRepository servicios;
 
     public VentaServiceImpl(VentaRepository ventaRepository, UsuarioRepository usuarioRepository,
                             ProductoRepository productoRepository, SucursalRepository sucursales,
-                            StockSucursalRepository stockSucursal, ReposicionService reposicion) {
+                            StockSucursalRepository stockSucursal, ReposicionService reposicion,
+                            ServicioClinicaRepository servicios) {
         this.ventaRepository = ventaRepository;
         this.usuarioRepository = usuarioRepository;
         this.productoRepository = productoRepository;
         this.sucursales = sucursales;
         this.stockSucursal = stockSucursal;
         this.reposicion = reposicion;
+        this.servicios = servicios;
     }
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public Venta realizarVenta(Long usuarioId, Long sucursalId, List<Long> productosIds) {
-        if (productosIds == null || productosIds.isEmpty()
-                || productosIds.stream().anyMatch(id -> id == null || id <= 0)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica al menos un producto válido");
+    public Venta realizarVenta(Long usuarioId, Long sucursalId, List<Long> productosIds, List<Long> serviciosIds) {
+        if (productosIds == null || serviciosIds == null || (productosIds.isEmpty() && serviciosIds.isEmpty())
+                || Stream.concat(productosIds.stream(), serviciosIds.stream()).anyMatch(id -> id == null || id <= 0)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indica al menos un producto o servicio válido");
         }
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
@@ -68,7 +74,14 @@ public class VentaServiceImpl implements VentaService {
                 .findBySucursalIdAndProductoIdIn(sucursalId, cantidades.keySet()).stream()
                 .collect(Collectors.toMap(existencia -> existencia.getProducto().getId(), Function.identity()));
 
-        BigDecimal total = BigDecimal.ZERO;
+        Map<Long, ServicioClinica> serviciosPorId = servicios.findAllById(serviciosIds.stream().distinct().toList()).stream()
+                .collect(Collectors.toMap(ServicioClinica::getId, Function.identity()));
+        if (!serviciosPorId.keySet().containsAll(serviciosIds)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Algunos servicios no fueron encontrados");
+        }
+        List<ServicioClinica> serviciosVendidos = serviciosIds.stream().map(serviciosPorId::get).toList();
+        BigDecimal total = serviciosVendidos.stream().map(ServicioClinica::getPrecio)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         for (Map.Entry<Long, Integer> item : cantidades.entrySet()) {
             Long productoId = item.getKey();
             int cantidad = item.getValue();
@@ -93,6 +106,7 @@ public class VentaServiceImpl implements VentaService {
                 .usuario(usuario)
                 .sucursal(sucursal)
                 .productos(productosIds.stream().map(productos::get).toList())
+                .servicios(serviciosVendidos)
                 .total(total)
                 .fecha(LocalDateTime.now())
                 .build();

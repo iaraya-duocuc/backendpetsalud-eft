@@ -126,7 +126,7 @@ class VentaSucursalTests {
         jdbc.execute("alter table venta_productos add constraint ck_rechazo_detalle_prueba check (producto_id <> "
                 + alimento.getId() + ")");
         try {
-            assertThatThrownBy(() -> ventaService.realizarVenta(cliente.getId(), santiago.getId(), List.of(alimento.getId())))
+            assertThatThrownBy(() -> ventaService.realizarVenta(cliente.getId(), santiago.getId(), List.of(alimento.getId()), List.of()))
                     .isInstanceOf(DataIntegrityViolationException.class);
         } finally {
             jdbc.execute("alter table venta_productos drop constraint ck_rechazo_detalle_prueba");
