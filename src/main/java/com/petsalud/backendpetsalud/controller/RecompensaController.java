@@ -4,6 +4,7 @@ import com.petsalud.backendpetsalud.entity.Recompensa;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.security.UsuarioDetails;
 import com.petsalud.backendpetsalud.service.RecompensaService;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,7 +36,7 @@ public class RecompensaController {
 
     @GetMapping("/{id}")
     public ResponseEntity<Recompensa> obtenerRecompensaPorId(@PathVariable Long id,
-                                                             @AuthenticationPrincipal UsuarioDetails actor) {
+                                                             @Parameter(hidden = true) @AuthenticationPrincipal UsuarioDetails actor) {
         return recompensas.obtenerRecompensaPorId(id).map(recompensa -> {
             verificarAcceso(recompensa.getUsuario() == null ? null : recompensa.getUsuario().getId(), actor);
             return ResponseEntity.ok(recompensa);
@@ -44,13 +45,13 @@ public class RecompensaController {
 
     @GetMapping("/usuario/{usuarioId}")
     public List<Recompensa> listarRecompensasPorUsuario(@PathVariable Long usuarioId,
-                                                       @AuthenticationPrincipal UsuarioDetails actor) {
+                                                       @Parameter(hidden = true) @AuthenticationPrincipal UsuarioDetails actor) {
         verificarAcceso(usuarioId, actor);
         return recompensas.listarRecompensasPorUsuario(usuarioId);
     }
 
     @GetMapping("/usuario/{usuarioId}/saldo")
-    public Saldo consultarSaldo(@PathVariable Long usuarioId, @AuthenticationPrincipal UsuarioDetails actor) {
+    public Saldo consultarSaldo(@PathVariable Long usuarioId, @Parameter(hidden = true) @AuthenticationPrincipal UsuarioDetails actor) {
         verificarAcceso(usuarioId, actor);
         return new Saldo(usuarioId, recompensas.consultarSaldo(usuarioId));
     }

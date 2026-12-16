@@ -16,12 +16,14 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.Date;
 
@@ -71,7 +73,7 @@ class IdentidadApplicationTests {
         mvc.perform(get("/api/usuarios"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
-        mvc.perform(get("/api/mascotas/propietario/1"))
+        mvc.perform(get("/api/mascotas/propietario/{id}", Long.MAX_VALUE))
                 .andExpect(status().isOk())
                 .andExpect(content().json("[]"));
     }
@@ -216,6 +218,41 @@ class IdentidadApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nombre").value("Sol"));
         assertThat(mascotas.findById(mascotaAjena.getId()).orElseThrow().getNombre()).isEqualTo("Luna");
+    }
+
+    @Test
+    void publicaElContratoJwtYSwaggerSinExigirToken() throws Exception {
+        mvc.perform(get("/swagger-ui.html")).andExpect(status().isFound());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs.yaml")).andExpect(status().isOk());
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+                .andExpect(jsonPath("$.security[0].bearerAuth").isArray())
+                .andExpect(jsonPath("$.paths['/api/login'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/usuarios/registro'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/usuarios/{id}'].get.responses['200'].content['application/hal+json']").exists())
+                .andExpect(jsonPath("$.paths['/api/citas']").doesNotExist());
+    }
+
+    @Test
+    void sigueElEnlaceHalDePerfilAMascotasConElMismoJwt() throws Exception {
+        var cliente = usuarios.save(Usuario.builder().email("hal@petsalud.test")
+                .password(passwordEncoder.encode(PASSWORD)).rol(Rol.CLIENTE).build());
+        mascotas.save(Mascota.builder().nombre("Nube").propietario(cliente).build());
+        String bearer = iniciarSesion(cliente.getEmail());
+
+        var respuesta = mvc.perform(get("/api/usuarios/{id}", cliente.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer).accept(MediaTypes.HAL_JSON))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaTypes.HAL_JSON))
+                .andExpect(jsonPath("$._links.self.href").isString())
+                .andReturn().getResponse();
+
+        var enlace = json.readTree(respuesta.getContentAsString()).at("/_links/mascotas/href").asText();
+        mvc.perform(get(URI.create(enlace)).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nombre").value("Nube"));
     }
 
     private String iniciarSesion(String email) throws Exception {

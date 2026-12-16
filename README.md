@@ -80,6 +80,14 @@ Registra un cliente en `POST /api/usuarios/registro` e inicia sesión en `POST /
 - **CLIENTE** puede consultar y editar su perfil y gestionar sus propias mascotas.
 - **VETERINARIO** puede consultar perfiles individuales y mascotas.
 
+## OpenAPI y HATEOAS
+
+Abre Swagger UI en [backend principal](http://127.0.0.1:8080/swagger-ui.html) o [Identidad](http://127.0.0.1:8081/swagger-ui.html). Cada aplicación publica su contrato en `/v3/api-docs` (JSON) y `/v3/api-docs.yaml` (YAML).
+
+En el backend principal, autoriza con HTTP Basic. Para escrituras, ejecuta primero `GET /api/citas/csrf`, conserva la cookie y autoriza `csrfToken` con el token de la respuesta. En Identidad, usa el JWT de `POST /api/login`.
+
+Envía `Accept: application/hal+json` al consultar una cita, un expediente, una venta, una existencia, una notificación, un usuario o una mascota por ID. Sigue los enlaces de `_links` con las credenciales de la API.
+
 ## Pruebas
 
 ```bash

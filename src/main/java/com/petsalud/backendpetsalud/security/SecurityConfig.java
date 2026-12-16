@@ -30,6 +30,8 @@ public class SecurityConfig {
                         .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 )
                 .authorizeRequests(auth -> auth
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
+                                "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers("/api/usuarios/registro", "/api/login").permitAll()
                         .requestMatchers("/api/sucursales/csrf").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/sucursales", "/api/sucursales/*/disponibilidad")

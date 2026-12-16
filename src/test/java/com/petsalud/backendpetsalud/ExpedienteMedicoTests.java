@@ -1,10 +1,12 @@
 package com.petsalud.backendpetsalud;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.petsalud.backendpetsalud.entity.Cita;
 import com.petsalud.backendpetsalud.entity.ExpedienteMedico;
 import com.petsalud.backendpetsalud.entity.Mascota;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
+import com.petsalud.backendpetsalud.repository.CitaRepository;
 import com.petsalud.backendpetsalud.repository.ExpedienteMedicoRepository;
 import com.petsalud.backendpetsalud.repository.MascotaRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
@@ -13,11 +15,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.net.URI;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -52,6 +56,7 @@ class ExpedienteMedicoTests {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
     @Autowired private ExpedienteMedicoRepository expedientes;
+    @Autowired private CitaRepository citas;
     @Autowired private MascotaRepository mascotas;
     @Autowired private UsuarioRepository usuarios;
     @Autowired private PasswordEncoder encoder;
@@ -145,6 +150,27 @@ class ExpedienteMedicoTests {
         mvc.perform(registrar(veterinario, veterinario, datosInvalidos)).andExpect(status().isBadRequest());
         mvc.perform(actualizar(original.getId(), veterinario, datosInvalidos)).andExpect(status().isBadRequest());
         assertThat(expedientes.findById(original.getId()).orElseThrow().getDiagnostico()).isEqualTo("Diagnóstico previo");
+    }
+
+    @Test
+    void sigueElEnlaceHalDeCitaAlHistorialSoloComoPropietario() throws Exception {
+        var expediente = expedienteHistorico();
+        var cita = citas.save(Cita.builder().mascota(mascota).veterinario(veterinario).estado("Completada").build());
+        var tercero = crearUsuario(Rol.CLIENTE);
+
+        var detalle = mvc.perform(get("/api/citas/{id}", cita.getId())
+                        .with(httpBasic(propietario.getEmail(), PASSWORD)).accept(MediaTypes.HAL_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.self.href").isString())
+                .andReturn().getResponse();
+        var enlace = json.readTree(detalle.getContentAsString()).at("/_links/expedientes/href").asText();
+        mvc.perform(get(URI.create(enlace)).with(httpBasic(propietario.getEmail(), PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(expediente.getId().intValue()));
+        mvc.perform(get("/api/citas/{id}", cita.getId())
+                        .with(httpBasic(tercero.getEmail(), PASSWORD)).accept(MediaTypes.HAL_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._links.expedientes").doesNotExist());
     }
 
     private MockHttpServletRequestBuilder registrar(Usuario actor, Usuario autor, ExpedienteMedico datos)

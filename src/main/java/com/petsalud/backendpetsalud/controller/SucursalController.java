@@ -3,6 +3,7 @@ package com.petsalud.backendpetsalud.controller;
 import com.petsalud.backendpetsalud.entity.Sucursal;
 import com.petsalud.backendpetsalud.service.AgendaVeterinariaService;
 import com.petsalud.backendpetsalud.service.AgendaVeterinariaService.Bloque;
+import io.swagger.v3.oas.annotations.Parameter;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.csrf.CsrfToken;
@@ -35,7 +36,7 @@ public class SucursalController {
     }
 
     @GetMapping("/csrf")
-    public CsrfToken obtenerCsrf(CsrfToken csrf) {
+    public CsrfToken obtenerCsrf(@Parameter(hidden = true) CsrfToken csrf) {
         return csrf;
     }
 

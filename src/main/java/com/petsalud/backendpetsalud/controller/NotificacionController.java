@@ -4,6 +4,10 @@ import com.petsalud.backendpetsalud.entity.Notificacion;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.security.UsuarioDetails;
 import com.petsalud.backendpetsalud.service.NotificacionService;
+import io.swagger.v3.oas.annotations.Parameter;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.hateoas.MediaTypes;
+import org.springframework.http.MediaType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +15,9 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
 @RestController
 @RequestMapping("/api/notificaciones")
@@ -30,18 +37,24 @@ public class NotificacionController {
         return new Publicacion(notificacionService.publicarParaClientes(aviso.tipo(), aviso.mensaje()));
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<Notificacion> obtenerNotificacionPorId(@PathVariable Long id,
-                                                                  @AuthenticationPrincipal UsuarioDetails actor) {
+    @GetMapping(value = "/{id}", produces = {MediaTypes.HAL_JSON_VALUE, MediaType.APPLICATION_JSON_VALUE})
+    public ResponseEntity<EntityModel<Notificacion>> obtenerNotificacionPorId(@PathVariable Long id,
+                                                                  @Parameter(hidden = true) @AuthenticationPrincipal UsuarioDetails actor) {
         return notificacionService.obtenerNotificacionPorId(id).map(notificacion -> {
             verificarDestinatario(notificacion, actor);
-            return ResponseEntity.ok(notificacion);
+            var modelo = EntityModel.of(notificacion, linkTo(methodOn(NotificacionController.class)
+                    .obtenerNotificacionPorId(id, null)).withSelfRel());
+            if (notificacion.getUsuario() != null) {
+                modelo.add(linkTo(methodOn(NotificacionController.class).listarNotificacionesPorUsuario(
+                        notificacion.getUsuario().getId(), null)).withRel("bandeja"));
+            }
+            return ResponseEntity.ok(modelo);
         }).orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/usuario/{usuarioId}")
     public ResponseEntity<List<Notificacion>> listarNotificacionesPorUsuario(@PathVariable Long usuarioId,
-                                                                             @AuthenticationPrincipal UsuarioDetails actor) {
+                                                                             @Parameter(hidden = true) @AuthenticationPrincipal UsuarioDetails actor) {
         verificarAcceso(usuarioId, actor);
         List<Notificacion> notificaciones = notificacionService.listarNotificacionesPorUsuario(usuarioId);
         return ResponseEntity.ok(notificaciones);
@@ -49,14 +62,14 @@ public class NotificacionController {
 
     @GetMapping("/usuario/{usuarioId}/no-leidas")
     public ResponseEntity<List<Notificacion>> listarNotificacionesNoLeidas(@PathVariable Long usuarioId,
-                                                                           @AuthenticationPrincipal UsuarioDetails actor) {
+                                                                           @Parameter(hidden = true) @AuthenticationPrincipal UsuarioDetails actor) {
         verificarAcceso(usuarioId, actor);
         List<Notificacion> notificaciones = notificacionService.listarNotificacionesNoLeidas(usuarioId);
         return ResponseEntity.ok(notificaciones);
     }
 
     @PutMapping("/{id}/leida")
-    public ResponseEntity<Void> marcarComoLeida(@PathVariable Long id, @AuthenticationPrincipal UsuarioDetails actor) {
+    public ResponseEntity<Void> marcarComoLeida(@PathVariable Long id, @Parameter(hidden = true) @AuthenticationPrincipal UsuarioDetails actor) {
         notificacionService.obtenerNotificacionPorId(id).ifPresent(notificacion -> {
             verificarDestinatario(notificacion, actor);
             notificacionService.marcarComoLeida(id);
@@ -65,7 +78,7 @@ public class NotificacionController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> eliminarNotificacion(@PathVariable Long id, @AuthenticationPrincipal UsuarioDetails actor) {
+    public ResponseEntity<Void> eliminarNotificacion(@PathVariable Long id, @Parameter(hidden = true) @AuthenticationPrincipal UsuarioDetails actor) {
         notificacionService.obtenerNotificacionPorId(id).ifPresent(notificacion -> {
             verificarDestinatario(notificacion, actor);
             notificacionService.eliminarNotificacion(id);

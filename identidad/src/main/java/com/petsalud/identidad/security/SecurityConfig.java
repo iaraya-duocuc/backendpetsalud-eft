@@ -29,6 +29,8 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/v3/api-docs.yaml",
+                                "/swagger-ui.html", "/swagger-ui/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/usuarios/registro", "/api/login").permitAll()
                         .requestMatchers("/api/usuarios").hasAuthority("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/usuarios/*").hasAuthority("ADMIN")
