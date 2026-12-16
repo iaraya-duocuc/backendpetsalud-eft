@@ -6,7 +6,9 @@ import com.petsalud.backendpetsalud.repository.NotificacionRepository;
 import com.petsalud.backendpetsalud.repository.UsuarioRepository;
 import com.petsalud.backendpetsalud.service.NotificacionService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -26,11 +28,13 @@ public class NotificacionServiceImpl implements NotificacionService {
         Usuario usuario = usuarioRepository.findById(usuarioId)
                 .orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
 
-        notificacion.setUsuario(usuario);
-        notificacion.setFecha(LocalDateTime.now());
-        notificacion.setLeida(false);
-
-        return notificacionRepository.save(notificacion);
+        return notificacionRepository.save(Notificacion.builder()
+                .usuario(usuario)
+                .mensaje(notificacion.getMensaje())
+                .tipo(notificacion.getTipo())
+                .fecha(LocalDateTime.now())
+                .leida(false)
+                .build());
     }
 
     @Override
@@ -58,6 +62,11 @@ public class NotificacionServiceImpl implements NotificacionService {
 
     @Override
     public void eliminarNotificacion(Long id) {
-        notificacionRepository.deleteById(id);
+        notificacionRepository.findById(id).ifPresent(notificacion -> {
+            if (notificacion.getTipoRecordatorio() != null) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Los recordatorios automáticos se pueden marcar como leídos");
+            }
+            notificacionRepository.delete(notificacion);
+        });
     }
 }

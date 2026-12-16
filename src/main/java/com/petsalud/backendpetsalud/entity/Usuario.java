@@ -51,5 +51,6 @@ public class Usuario {
     private List<Recompensa> recompensas;
 
     @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL)
+    @JsonIgnore
     private List<Notificacion> notificaciones;
 }

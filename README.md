@@ -55,6 +55,10 @@ Consulta `GET /api/sucursales/{sucursalId}/pedidos-proveedor`. Se genera un pedi
 
 Cada venta confirmada a un cliente abona un punto por cada $1.000 completos, incluidos los servicios vendidos. Consulta `GET /api/recompensas/usuario/{id}/saldo` para ver los puntos y `GET /api/recompensas/usuario/{id}` para ver los movimientos. Usa HTTP Basic como titular o `ADMIN`.
 
+## Recordatorios de salud
+
+A las 09:00 (hora de Santiago), el backend revisa las fechas de control, vacunación y desparasitación de hoy y los próximos tres días. Consulta los avisos con HTTP Basic en `GET /api/notificaciones/usuario/{id}/no-leidas`. Para marcar un aviso como leído, usa `PUT /api/notificaciones/{id}/leida` con la cookie y el token de `GET /api/citas/csrf`.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.
