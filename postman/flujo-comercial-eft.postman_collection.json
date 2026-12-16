@@ -1,13 +1,18 @@
 {
   "info": {
     "name": "PETSALUD EFT · Flujo comercial",
-    "description": "Flujo comercial del EFT. Ejecuta la colección completa en orden contra la base local de demostración.\n\nCompleta adminEmail y adminPassword con una cuenta ADMIN existente. Ajusta baseUrl si el backend principal usa otro puerto. Usa variables locales para las contraseñas y deja las cookies habilitadas. Para Postman CLI puedes usar --bail --no-report-events.\n\nCada ejecución crea un cliente, dos sucursales, un producto, un servicio y un proveedor de demostración. Los registros se mantienen en la base. La venta mixta cuesta $9.200, descuenta dos unidades de la sucursal de venta y abona nueve puntos.",
+    "description": "Flujo comercial del EFT. Ejecuta la colección completa en orden contra una base local de demostración.\n\n1. Inicia Identidad y el backend principal con la misma clave PETSALUD_JWT_SECRET y la misma base MySQL. Ajusta identidadUrl y baseUrl si los puertos difieren.\n2. Completa adminEmail y adminPassword con cuentas existentes. Guarda las contraseñas en variables locales.\n3. La colección obtiene los JWT de Identidad y autentica las solicitudes al backend principal mediante Bearer. Crea datos de demostración durante cada ejecución. Verifica una venta mixta de $9.200, el descuento por sucursal, la reposición, nueve puntos y el reporte.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "identidadUrl",
+      "value": "http://127.0.0.1:8081",
       "type": "string"
     },
     {
@@ -26,35 +31,36 @@
       "name": "Flujo comercial",
       "item": [
         {
-          "name": "Inicializar ejecución y obtener CSRF",
+          "name": "Iniciar sesión como administrador en Identidad",
           "request": {
-            "method": "GET",
+            "method": "POST",
             "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
+              "raw": "{{identidadUrl}}/api/login",
               "host": [
-                "{{baseUrl}}"
+                "{{identidadUrl}}"
               ],
               "path": [
                 "api",
-                "citas",
-                "csrf"
+                "login"
               ]
             },
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
                 }
-              ]
+              }
             }
           },
           "event": [
@@ -78,14 +84,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "pm.test(\"Identidad responde 200 al iniciar sesión\", () => pm.response.to.have.status(200));",
+                  "const resultado = pm.response.json();",
+                  "pm.test(\"Identidad emitió un JWT Bearer\", () => {",
+                  "    pm.expect(resultado.tokenType).to.eql(\"Bearer\");",
+                  "    pm.expect(resultado.token).to.be.a(\"string\").and.match(/^[^.]+\\.[^.]+\\.[^.]+$/);",
                   "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                  "pm.variables.set(\"adminToken\", resultado.token);"
                 ]
               }
             }
@@ -96,9 +101,9 @@
           "request": {
             "method": "POST",
             "url": {
-              "raw": "{{baseUrl}}/api/usuarios/registro",
+              "raw": "{{identidadUrl}}/api/usuarios/registro",
               "host": [
-                "{{baseUrl}}"
+                "{{identidadUrl}}"
               ],
               "path": [
                 "api",
@@ -108,28 +113,12 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
-                }
-              ]
+              "type": "noauth"
             },
             "body": {
               "mode": "raw",
@@ -158,35 +147,36 @@
           ]
         },
         {
-          "name": "CSRF para crear sucursal de venta",
+          "name": "Iniciar sesión como cliente en Identidad",
           "request": {
-            "method": "GET",
+            "method": "POST",
             "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
+              "raw": "{{identidadUrl}}/api/login",
               "host": [
-                "{{baseUrl}}"
+                "{{identidadUrl}}"
               ],
               "path": [
                 "api",
-                "citas",
-                "csrf"
+                "login"
               ]
             },
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
                 }
-              ]
+              }
             }
           },
           "event": [
@@ -195,14 +185,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "pm.test(\"Identidad responde 200 al iniciar sesión\", () => pm.response.to.have.status(200));",
+                  "const resultado = pm.response.json();",
+                  "pm.test(\"Identidad emitió un JWT Bearer\", () => {",
+                  "    pm.expect(resultado.tokenType).to.eql(\"Bearer\");",
+                  "    pm.expect(resultado.token).to.be.a(\"string\").and.match(/^[^.]+\\.[^.]+\\.[^.]+$/);",
                   "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                  "pm.variables.set(\"clienteToken\", resultado.token);"
                 ]
               }
             }
@@ -224,25 +213,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -271,57 +251,6 @@
           ]
         },
         {
-          "name": "CSRF para crear sucursal de referencia",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Crear sucursal de referencia",
           "request": {
             "method": "POST",
@@ -337,25 +266,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -384,57 +304,6 @@
           ]
         },
         {
-          "name": "CSRF para crear producto",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Crear producto de demostración",
           "request": {
             "method": "POST",
@@ -450,25 +319,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -497,57 +357,6 @@
           ]
         },
         {
-          "name": "CSRF para crear servicio",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Crear servicio de demostración",
           "request": {
             "method": "POST",
@@ -563,25 +372,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -610,57 +410,6 @@
           ]
         },
         {
-          "name": "CSRF para fijar stock de venta",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Fijar cinco unidades en la sucursal de venta",
           "request": {
             "method": "PUT",
@@ -679,25 +428,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -728,57 +468,6 @@
           ]
         },
         {
-          "name": "CSRF para fijar stock de referencia",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Fijar ocho unidades en la sucursal de referencia",
           "request": {
             "method": "PUT",
@@ -797,25 +486,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -846,57 +526,6 @@
           ]
         },
         {
-          "name": "CSRF para crear proveedor",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Crear proveedor de demostración",
           "request": {
             "method": "POST",
@@ -912,25 +541,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -959,57 +579,6 @@
           ]
         },
         {
-          "name": "CSRF para configurar reposición",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Configurar umbral y cantidad de reposición",
           "request": {
             "method": "PUT",
@@ -1029,25 +598,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -1097,16 +657,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -1146,16 +701,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{clienteEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientePassword}}",
+                  "key": "token",
+                  "value": "{{clienteToken}}",
                   "type": "string"
                 }
               ]
@@ -1171,57 +721,6 @@
                   "pm.test(\"El cliente empieza con cero puntos\", () => {",
                   "pm.expect(pm.response.json().puntos).to.eql(0);",
                   "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "CSRF del cliente para registrar venta",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{clienteEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientePassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
                 ]
               }
             }
@@ -1257,25 +756,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{clienteEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientePassword}}",
+                  "key": "token",
+                  "value": "{{clienteToken}}",
                   "type": "string"
                 }
               ]
@@ -1313,57 +803,6 @@
           ]
         },
         {
-          "name": "CSRF del cliente para probar stock insuficiente",
-          "request": {
-            "method": "GET",
-            "url": {
-              "raw": "{{baseUrl}}/api/citas/csrf",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "citas",
-                "csrf"
-              ]
-            },
-            "header": [],
-            "auth": {
-              "type": "basic",
-              "basic": [
-                {
-                  "key": "username",
-                  "value": "{{clienteEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientePassword}}",
-                  "type": "string"
-                }
-              ]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
-                  "const token = pm.response.json();",
-                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
-                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
-                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
-                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
-                  "});",
-                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
-                ]
-              }
-            }
-          ]
-        },
-        {
           "name": "Rechazar una venta que supera el stock disponible",
           "request": {
             "method": "POST",
@@ -1389,25 +828,16 @@
             },
             "header": [
               {
-                "key": "X-XSRF-TOKEN",
-                "value": "{{csrfToken}}"
-              },
-              {
                 "key": "Content-Type",
                 "value": "application/json"
               }
             ],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{clienteEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientePassword}}",
+                  "key": "token",
+                  "value": "{{clienteToken}}",
                   "type": "string"
                 }
               ]
@@ -1453,16 +883,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -1502,16 +927,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -1550,16 +970,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -1606,16 +1021,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{clienteEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientePassword}}",
+                  "key": "token",
+                  "value": "{{clienteToken}}",
                   "type": "string"
                 }
               ]
@@ -1654,16 +1064,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{clienteEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{clientePassword}}",
+                  "key": "token",
+                  "value": "{{clienteToken}}",
                   "type": "string"
                 }
               ]
@@ -1718,16 +1123,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]
@@ -1786,16 +1186,11 @@
             },
             "header": [],
             "auth": {
-              "type": "basic",
-              "basic": [
+              "type": "bearer",
+              "bearer": [
                 {
-                  "key": "username",
-                  "value": "{{adminEmail}}",
-                  "type": "string"
-                },
-                {
-                  "key": "password",
-                  "value": "{{adminPassword}}",
+                  "key": "token",
+                  "value": "{{adminToken}}",
                   "type": "string"
                 }
               ]

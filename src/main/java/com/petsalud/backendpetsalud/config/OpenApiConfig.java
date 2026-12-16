@@ -16,6 +16,7 @@ import java.util.List;
 @Configuration
 public class OpenApiConfig {
 
+    private static final String BEARER = "bearerAuth";
     private static final String BASIC = "basicAuth";
     private static final String CSRF_TOKEN = "csrfToken";
     private static final String CSRF_COOKIE = "csrfCookie";
@@ -25,15 +26,19 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info().title("PETSALUD EFT · Backend principal").version("1.0")
                         .description("Agenda clínica, expedientes, inventario, ventas, reportes y notificaciones. "
-                                + "Usa HTTP Basic. Antes de cada escritura, ejecuta GET /api/citas/csrf, "
-                                + "conserva la cookie XSRF-TOKEN y envía el token devuelto en X-XSRF-TOKEN. "
+                                + "Inicia sesión en Identidad y usa el JWT como Bearer. "
+                                + "Con HTTP Basic, antes de cada escritura obtén la cookie XSRF-TOKEN "
+                                + "y el encabezado X-XSRF-TOKEN en GET /api/citas/csrf. "
                                 + "Los recursos con hipermedia incluyen enlaces en _links al solicitar application/hal+json."))
                 .components(new Components()
+                        .addSecuritySchemes(BEARER, new SecurityScheme().type(SecurityScheme.Type.HTTP)
+                                .scheme("bearer").bearerFormat("JWT"))
                         .addSecuritySchemes(BASIC, new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("basic"))
                         .addSecuritySchemes(CSRF_TOKEN, new SecurityScheme().type(SecurityScheme.Type.APIKEY)
                                 .in(SecurityScheme.In.HEADER).name("X-XSRF-TOKEN"))
                         .addSecuritySchemes(CSRF_COOKIE, new SecurityScheme().type(SecurityScheme.Type.APIKEY)
                                 .in(SecurityScheme.In.COOKIE).name("XSRF-TOKEN")))
+                .addSecurityItem(new SecurityRequirement().addList(BEARER))
                 .addSecurityItem(new SecurityRequirement().addList(BASIC));
     }
 
@@ -48,7 +53,7 @@ public class OpenApiConfig {
                 if (!registroPublico) {
                     seguridad.addList(BASIC);
                 }
-                operacion.setSecurity(List.of(seguridad));
+                operacion.setSecurity(List.of(new SecurityRequirement().addList(BEARER), seguridad));
             }
             if (escritura || ruta.equals("/api/reportes/ventas")) {
                 operacion.getResponses().putIfAbsent("400", new ApiResponse().description("Parámetros o datos inválidos"));
