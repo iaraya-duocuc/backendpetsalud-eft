@@ -1,77 +1,22 @@
-# PETSALUD
+# PETSALUD EFT
 
-Desde la raíz del repositorio, con Java 17+ y Docker en ejecución:
+## Arranque local
+
+Requiere Java 17+, Docker y Postman. Ejecuta desde la raíz del repositorio.
 
 ```bash
 docker build -t petsalud-db ./db_petsalud
 docker run -d --name petsalud-db -p 127.0.0.1:3306:3306 petsalud-db
-```
-
-Genera una clave local una sola vez y usa el mismo valor de `PETSALUD_JWT_SECRET` al iniciar ambos proyectos. Los dos usan la misma base MySQL.
-
-```bash
 export PETSALUD_JWT_SECRET="$(openssl rand -base64 32)"
 ```
 
-Inicia el backend principal cuando MySQL esté listo:
+Usa el mismo valor de `PETSALUD_JWT_SECRET` en las dos terminales. Con MySQL listo, inicia el backend principal en el puerto 8080. El intervalo de dos segundos permite comprobar el recordatorio con la colección clínica.
 
 ```bash
-sh ./mvnw spring-boot:run
+PETSALUD_RECORDATORIOS_CRON='*/2 * * * * *' sh ./mvnw spring-boot:run
 ```
 
-## Sucursales y disponibilidad
-
-En el backend principal, consulta `GET /api/sucursales` y `GET /api/sucursales/{id}/disponibilidad?veterinarioId=1&fecha=AAAA-MM-DD`.
-
-Como `ADMIN`, Envía `nombre`, `direccion`, `comuna` y `region` a `/api/sucursales`, o `veterinarioId` e `inicio` a `/api/sucursales/{id}/disponibilidad`. Los bloques duran 30 minutos y se expresan en hora de Santiago, por ejemplo `2027-01-15T09:00:00`.
-
-## Reserva de citas
-
-Escoge un bloque publicado y envía `POST /api/citas` con `mascotaId`, `veterinarioId`, `fechaHora` y `motivo` como parámetros. Puedes enviar `sucursalId` para confirmar la sucursal. Si el horario está ocupado o no está habilitado, la API devuelve `409`. Para cancelar la cita, usa `PUT /api/citas/{id}/estado?estado=Cancelada`.
-
-## Expedientes médicos
-
-Consulta el historial en `GET /api/expedientes/mascota/{mascotaId}`. Un cliente solo puede consultar el de sus mascotas.
-
-Para registrar una atención, envía `POST /api/expedientes?mascotaId=1&veterinarioId=2`. Usa `PUT /api/expedientes/{id}` para reemplazar los datos clínicos. Envía los campos `descripcion`, `diagnostico`, `tratamiento`, `vacunaciones` y `resultadosLaboratorio`. Los campos opcionales `fechaProximoControl`, `fechaProximaVacuna` y `fechaProximaDesparasitacion` usan `AAAA-MM-DD`.
-
-El autor veterinario o un administrador puede editar la atención.
-
-## Stock por sucursal
-
-Consulta `GET /api/sucursales/{sucursalId}/stock`. Añade `?cantidad=5` para ver existencias inferiores a cinco unidades, o `/{productoId}` para consultar un producto. Como `ADMIN`, fija la cantidad con `PUT /api/sucursales/{sucursalId}/stock/{productoId}` y el JSON `{"cantidad": 10}`.
-
-## Ventas
-
-Envía `POST /api/ventas?usuarioId=1&sucursalId=1` con un arreglo de identificadores de productos, por ejemplo `[2, 2, 3]`. Cada aparición equivale a una unidad. Si falta stock en esa sucursal, la API devuelve `409` sin registrar la venta ni descontar unidades.
-
-Para vender servicios, registra el catálogo con `POST /api/servicios` como `ADMIN` y envía `nombre` y `precio` en JSON. Añade `&servicioId=1&servicioId=2` a la venta. Envía `[]` como cuerpo si solo vendes servicios. Consulta el catálogo con `GET /api/servicios`.
-
-## Reportes de compra
-
-Como `ADMIN`, consulta `GET /api/reportes/ventas?sucursalId=1&desde=AAAA-MM-DD&hasta=AAAA-MM-DD`. Ambas fechas se incluyen. El reporte ordena productos y servicios por unidades vendidas y muestra la cantidad de compras y el monto total de cada día con ventas.
-
-## Reposición de stock
-
-Como `ADMIN`, crea un proveedor con `POST /api/proveedores` y el JSON `{"nombre": "Distribuidora veterinaria"}`. Para un producto con stock registrado, configura `PUT /api/sucursales/{sucursalId}/stock/{productoId}/reposicion` con `{"proveedorId": 1, "umbral": 5, "cantidadPedido": 10}`.
-
-Consulta `GET /api/sucursales/{sucursalId}/pedidos-proveedor`. Se genera un pedido pendiente cuando la existencia queda por debajo del umbral. Confirma su recepción con `PUT /api/sucursales/{sucursalId}/pedidos-proveedor/{pedidoId}/recepcion` para sumar las unidades.
-
-## Fidelización
-
-Cada venta confirmada a un cliente abona un punto por cada $1.000 completos, incluidos los servicios vendidos. Consulta `GET /api/recompensas/usuario/{id}/saldo` para ver los puntos y `GET /api/recompensas/usuario/{id}` para ver los movimientos. Consulta como titular o `ADMIN`.
-
-## Recordatorios de salud
-
-A las 09:00 (hora de Santiago), el backend revisa las fechas de control, vacunación y desparasitación de hoy y los próximos tres días. Consulta los avisos en `GET /api/notificaciones/usuario/{id}/no-leidas`. Para marcar un aviso como leído, usa `PUT /api/notificaciones/{id}/leida`.
-
-## Avisos para clientes
-
-Como `ADMIN`, envía `POST /api/notificaciones/usuario/{id}` para publicar a un cliente o `POST /api/notificaciones/clientes` para publicar a todos. Envía `tipo` (`PROMOCION`, `ADOPCION` o `EVENTO`) y `mensaje` en JSON. Los clientes reciben el aviso en su bandeja de notificaciones.
-
-## Identidad y perfiles
-
-Con MySQL en ejecución y la clave configurada, inicia Identidad en el puerto 8081.
+En la otra terminal, inicia Identidad en el puerto 8081.
 
 ```bash
 sh ./mvnw -f identidad/pom.xml package
@@ -79,36 +24,30 @@ java -jar identidad/target/identidad-0.0.1-SNAPSHOT.jar \
   --spring.config.additional-location=file:./src/main/resources/application.properties
 ```
 
-Registra un cliente en `POST /api/usuarios/registro` e inicia sesión en `POST /api/login`. Ambos reciben `email` y `password` en JSON. Usa el `token` de la respuesta como `Authorization: Bearer <token>` en cualquiera de las dos APIs.
+## Flujos en Postman
 
-- **ADMIN** puede listar y eliminar usuarios, editar perfiles y gestionar mascotas.
-- **CLIENTE** puede consultar y editar su perfil y gestionar sus propias mascotas.
-- **VETERINARIO** puede consultar perfiles individuales y mascotas.
+| Colección | Variables de cuenta | Verificación |
+|---|---|---|
+| [Flujo clínico](postman/flujo-clinico-eft.postman_collection.json) | `adminEmail`, `adminPassword`, `veterinarioEmail`, `veterinarioPassword`, `veterinarioId` | Disponibilidad, cita, doble reserva, expediente y recordatorio. |
+| [Flujo comercial](postman/flujo-comercial-eft.postman_collection.json) | `adminEmail`, `adminPassword` | Venta, stock por sucursal, reposición, puntos y reporte. |
 
-## OpenAPI y HATEOAS
+Importa la colección, completa las variables con cuentas de demostración y usa **Run collection**. En una base vacía, carga primero las cuentas `ADMIN` y `VETERINARIO` en `usuarios` con contraseñas BCrypt. Las colecciones crean su propio cliente, obtienen los JWT de Identidad y conservan los datos de la ejecución. Ajusta `baseUrl` e `identidadUrl` si cambias los puertos.
 
-Abre Swagger UI en [backend principal](http://127.0.0.1:8080/swagger-ui.html) o [Identidad](http://127.0.0.1:8081/swagger-ui.html). Cada aplicación publica su contrato en `/v3/api-docs` (JSON) y `/v3/api-docs.yaml` (YAML).
+### Permisos en Identidad
 
-En el backend principal, autoriza. Para escrituras, ejecuta primero `GET /api/citas/csrf`, conserva la cookie y autoriza `csrfToken` con el token de la respuesta. En Identidad, usa el JWT de `POST /api/login`.
+| Rol | Acceso |
+|---|---|
+| `ADMIN` | Listar y eliminar usuarios, editar perfiles y gestionar mascotas. |
+| `CLIENTE` | Consultar y editar su perfil y gestionar sus mascotas. |
+| `VETERINARIO` | Consultar perfiles individuales y mascotas. |
 
-Envía `Accept: application/hal+json` al consultar una cita, un expediente, una venta, una existencia, una notificación, un usuario o una mascota por ID. Sigue los enlaces de `_links` con las credenciales de la API.
+## Contratos y cobertura
 
-## Pruebas
-
-```bash
-sh ./mvnw test
-sh ./mvnw -f identidad/pom.xml test
-```
-
-Para medir la cobertura con JaCoCo, ejecuta:
+Swagger UI está disponible en el [backend principal](http://127.0.0.1:8080/swagger-ui.html) y en [Identidad](http://127.0.0.1:8081/swagger-ui.html). Los contratos están en `/v3/api-docs` y `/v3/api-docs.yaml`. Las respuestas HAL usan `Accept: application/hal+json` y exponen su navegación en `_links`.
 
 ```bash
 sh ./mvnw clean verify
 sh ./mvnw -f identidad/pom.xml clean verify
 ```
 
-Abre el informe HTML del [backend principal](target/site/jacoco/index.html) o de [Identidad](identidad/target/site/jacoco/index.html). Cada carpeta de informe incluye también `jacoco.xml` y `jacoco.csv`.
-
-Importa la [colección clínica del EFT](postman/flujo-clinico-eft.postman_collection.json) y ejecútala en orden con ambos backends conectados a una base de demostración. Completa sus variables de administrador y veterinario. Para comprobar el recordatorio durante la ejecución, inicia el backend con `PETSALUD_RECORDATORIOS_CRON='*/2 * * * * *' sh ./mvnw spring-boot:run`.
-
-Importa la [colección comercial del EFT](postman/flujo-comercial-eft.postman_collection.json), completa las variables del administrador y ejecútala en orden con ambos backends conectados a una base de demostración. Verifica la venta, el stock, la reposición, los puntos y el reporte por sucursal.
+Informes JaCoCo en HTML, XML y CSV en [backend principal](target/site/jacoco/index.html) e [Identidad](identidad/target/site/jacoco/index.html).
