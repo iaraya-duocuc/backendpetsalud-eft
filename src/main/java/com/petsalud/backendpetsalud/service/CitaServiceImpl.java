@@ -5,6 +5,7 @@ import com.petsalud.backendpetsalud.entity.HorarioVeterinario;
 import com.petsalud.backendpetsalud.entity.Mascota;
 import com.petsalud.backendpetsalud.entity.Rol;
 import com.petsalud.backendpetsalud.entity.Usuario;
+import com.petsalud.backendpetsalud.error.ConflictoOperacion;
 import com.petsalud.backendpetsalud.repository.CitaRepository;
 import com.petsalud.backendpetsalud.repository.HorarioVeterinarioRepository;
 import com.petsalud.backendpetsalud.repository.MascotaRepository;
@@ -73,7 +74,8 @@ public class CitaServiceImpl implements CitaService {
             Long veterinarioId = cita.getVeterinario() == null ? null : cita.getVeterinario().getId();
             Long mascotaId = cita.getMascota() == null ? null : cita.getMascota().getId();
             if (veterinarioId == null || cita.getFechaHora() == null) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "La cita no tiene un horario válido");
+                throw new ConflictoOperacion("HORARIO_NO_DISPONIBLE", "Horario no disponible",
+                        "La cita no tiene un horario válido.");
             }
             usuarioRepository.buscarParaActualizar(veterinarioId)
                     .filter(usuario -> usuario.getRol() == Rol.VETERINARIO)
@@ -100,13 +102,15 @@ public class CitaServiceImpl implements CitaService {
         return horarios.findByVeterinarioIdAndInicio(veterinarioId, fechaHora)
                 .filter(bloque -> sucursalId == null || sucursalId.equals(bloque.getSucursal().getId()))
                 .filter(bloque -> !bloque.getInicio().isBefore(LocalDateTime.now(ZONA_CLINICA)))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Horario no disponible"));
+                .orElseThrow(() -> new ConflictoOperacion("HORARIO_NO_DISPONIBLE", "Horario no disponible",
+                        "Selecciona un bloque futuro habilitado en la sucursal."));
     }
 
     private void comprobarHorarioLibre(Long veterinarioId, Long mascotaId, LocalDateTime inicio, Long citaExcluida) {
         if (citaRepository.hayCitaOcupada(veterinarioId, mascotaId,
                 inicio.minusMinutes(MINUTOS_POR_BLOQUE), inicio.plusMinutes(MINUTOS_POR_BLOQUE), citaExcluida)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El veterinario o la mascota ya tiene una cita en ese horario");
+            throw new ConflictoOperacion("HORARIO_OCUPADO", "Horario ocupado",
+                    "El veterinario o la mascota ya tiene una cita en el horario seleccionado.");
         }
     }
 

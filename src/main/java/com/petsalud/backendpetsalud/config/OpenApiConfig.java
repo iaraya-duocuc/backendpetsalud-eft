@@ -4,6 +4,11 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -59,15 +64,25 @@ public class OpenApiConfig {
                 operacion.getResponses().putIfAbsent("400", new ApiResponse().description("Parámetros o datos inválidos"));
             }
             if (metodo == PathItem.HttpMethod.POST && ruta.equals("/api/citas")) {
-                operacion.getResponses().putIfAbsent("409", new ApiResponse().description("El horario ya no está disponible"));
+                operacion.getResponses().putIfAbsent("409", respuestaConflicto("El horario está ocupado o no está disponible"));
             }
             if (metodo == PathItem.HttpMethod.POST && ruta.equals("/api/ventas")) {
-                operacion.getResponses().putIfAbsent("409", new ApiResponse().description("Stock insuficiente en la sucursal o precio inválido"));
+                operacion.getResponses().putIfAbsent("409", respuestaConflicto("Stock insuficiente en la sucursal o precio inválido"));
             }
             if (!registroPublico) {
                 operacion.getResponses().putIfAbsent("401", new ApiResponse().description("Credenciales ausentes o inválidas"));
             }
             operacion.getResponses().putIfAbsent("403", new ApiResponse().description("Acceso denegado o token CSRF inválido"));
         }));
+    }
+
+    private ApiResponse respuestaConflicto(String descripcion) {
+        var problema = new ObjectSchema()
+                .addProperty("title", new StringSchema())
+                .addProperty("status", new IntegerSchema().example(409))
+                .addProperty("detail", new StringSchema())
+                .addProperty("codigo", new StringSchema());
+        return new ApiResponse().description(descripcion).content(new Content()
+                .addMediaType("application/problem+json", new MediaType().schema(problema)));
     }
 }

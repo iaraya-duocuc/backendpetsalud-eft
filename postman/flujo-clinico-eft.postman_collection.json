@@ -672,7 +672,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"El horario ocupado devuelve 409\", () => pm.response.to.have.status(409));"
+                  "pm.test(\"El horario ocupado devuelve 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"El rechazo informa el motivo\", () => {",
+                  "    const problema = pm.response.json();",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    pm.expect(problema.status).to.eql(409);",
+                  "    pm.expect(problema.codigo).to.eql(\"HORARIO_OCUPADO\");",
+                  "    pm.expect(problema.title).to.eql(\"Horario ocupado\");",
+                  "    pm.expect(problema.detail).to.be.a(\"string\").and.not.empty;",
+                  "});"
                 ]
               }
             }

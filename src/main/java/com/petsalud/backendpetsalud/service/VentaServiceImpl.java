@@ -6,6 +6,7 @@ import com.petsalud.backendpetsalud.entity.StockSucursal;
 import com.petsalud.backendpetsalud.entity.Sucursal;
 import com.petsalud.backendpetsalud.entity.Usuario;
 import com.petsalud.backendpetsalud.entity.Venta;
+import com.petsalud.backendpetsalud.error.ConflictoOperacion;
 import com.petsalud.backendpetsalud.repository.ProductoRepository;
 import com.petsalud.backendpetsalud.repository.ServicioClinicaRepository;
 import com.petsalud.backendpetsalud.repository.StockSucursalRepository;
@@ -90,11 +91,14 @@ public class VentaServiceImpl implements VentaService {
             Producto producto = productos.get(productoId);
             StockSucursal existencia = existencias.get(productoId);
             if (existencia == null || existencia.getCantidad() < cantidad) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
-                        "Stock insuficiente en la sucursal para el producto " + productoId);
+                int disponibles = existencia == null ? 0 : existencia.getCantidad();
+                throw new ConflictoOperacion("STOCK_INSUFICIENTE", "Stock insuficiente",
+                        "En esta sucursal quedan %d unidades de «%s» y solicitaste %d."
+                                .formatted(disponibles, producto.getNombre(), cantidad));
             }
             if (producto.getPrecio() == null || producto.getPrecio().signum() < 0) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "El producto " + productoId + " no tiene un precio válido");
+                throw new ConflictoOperacion("PRECIO_INVALIDO", "Precio no disponible",
+                        "El producto «" + producto.getNombre() + "» no tiene un precio válido.");
             }
             total = total.add(producto.getPrecio().multiply(BigDecimal.valueOf(cantidad)));
         }
