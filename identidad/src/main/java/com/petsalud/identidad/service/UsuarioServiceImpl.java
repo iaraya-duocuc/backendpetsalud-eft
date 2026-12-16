@@ -33,7 +33,7 @@ public class UsuarioServiceImpl implements UsuarioService {
         if (email == null || email.length() > 255 || !email.matches("[^@\\s]+@[^@\\s]+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Correo inválido");
         }
-        if (password == null || password.length() < 8
+        if (password == null || password.length() < 4
                 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Contraseña inválida");
         }

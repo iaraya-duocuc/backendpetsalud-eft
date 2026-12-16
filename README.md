@@ -77,6 +77,8 @@ Para el flujo clínico, copia el ID devuelto por el `SELECT` en `veterinarioId`.
 
 Swagger UI está disponible en el [backend principal](http://127.0.0.1:8080/swagger-ui.html) y en [Identidad](http://127.0.0.1:8081/swagger-ui.html). Los contratos están en `/v3/api-docs` y `/v3/api-docs.yaml`. Las respuestas HAL usan `Accept: application/hal+json` y exponen su navegación en `_links`.
 
+Importa [OpenAPI y HAL](postman/openapi-hal-eft.postman_collection.json) y envía las solicitudes **01 a 06** con **Send**. La colección crea su propio cliente y guarda el JWT y el enlace HAL.
+
 ```bash
 sh ./mvnw clean verify
 sh ./mvnw -f identidad/pom.xml clean verify

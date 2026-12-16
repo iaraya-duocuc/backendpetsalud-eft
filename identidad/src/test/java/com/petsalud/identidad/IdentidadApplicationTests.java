@@ -47,9 +47,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class IdentidadApplicationTests {
 
     static final String TEST_SECRET = "cGV0c2FsdWQtc2VjcmV0by1leGNsdXNpdm8tZGUtcHJ1ZWJh";
-    private static final String PASSWORD = "ClaveDePrueba123";
+    private static final String PASSWORD = "1234";
     private static final String CREDENCIALES = """
-            {"email":"cliente@petsalud.test","password":"ClaveDePrueba123"}
+            {"email":"cliente@petsalud.test","password":"1234"}
             """;
 
     @Autowired
@@ -89,7 +89,7 @@ class IdentidadApplicationTests {
     void registraClienteYPermiteUsarSuToken() throws Exception {
         mvc.perform(post("/api/usuarios/registro").contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email":"cliente@petsalud.test","password":"ClaveDePrueba123","id":999,"rol":"ADMIN"}
+                                {"email":"cliente@petsalud.test","password":"1234","id":999,"rol":"ADMIN"}
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rol").value("CLIENTE"))

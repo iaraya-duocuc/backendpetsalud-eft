@@ -1,0 +1,241 @@
+{
+  "info": {
+    "name": "PETSALUD EFT - OpenAPI y HAL",
+    "description": "Inicia ambos servicios y envía las solicitudes 01 a 06 con Send. La colección registra su propio cliente y guarda el JWT y el enlace HAL automáticamente. El listado de mascotas puede estar vacío.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01. Consultar OpenAPI del backend principal",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v3/api-docs",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const contrato = pm.response.json();",
+              "pm.test(\"Contrato OpenAPI 3\", () => pm.expect(contrato.openapi).to.match(/^3\\./));",
+              "pm.test(\"Operación documentada\", () => pm.expect(contrato.paths[\"/api/citas\"]).to.have.property(\"post\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Consultar OpenAPI de Identidad",
+      "request": {
+        "method": "GET",
+        "url": "{{identidadUrl}}/v3/api-docs",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const contrato = pm.response.json();",
+              "pm.test(\"Contrato OpenAPI 3\", () => pm.expect(contrato.openapi).to.match(/^3\\./));",
+              "pm.test(\"Operación documentada\", () => pm.expect(contrato.paths[\"/api/login\"]).to.have.property(\"post\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Registrar cliente de demostración",
+      "request": {
+        "method": "POST",
+        "url": "{{identidadUrl}}/api/usuarios/registro",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"1234\",\n  \"nombre\": \"Cliente OpenAPI HAL\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const identificador = pm.variables.replaceIn(\"{{$guid}}\");",
+              "pm.collectionVariables.set(\"clienteEmail\", \"hal-\" + identificador + \"@petsalud.test\");",
+              "[\"clienteId\", \"clienteToken\", \"mascotasHref\"].forEach(clave => pm.collectionVariables.unset(clave));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const cliente = pm.response.json();",
+              "pm.test(\"Cliente creado\", () => { pm.expect(cliente.rol).to.eql(\"CLIENTE\"); pm.expect(cliente.id).to.be.a(\"number\"); });",
+              "if (pm.response.code === 200 && Number.isInteger(cliente.id)) pm.collectionVariables.set(\"clienteId\", cliente.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Iniciar sesión como cliente",
+      "request": {
+        "method": "POST",
+        "url": "{{identidadUrl}}/api/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"1234\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"clienteToken\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const token = pm.response.json().token;",
+              "pm.test(\"Identidad devuelve un JWT\", () => pm.expect(token).to.be.a(\"string\").and.not.be.empty);",
+              "if (pm.response.code === 200 && token) pm.collectionVariables.set(\"clienteToken\", token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Consultar perfil en formato HAL",
+      "request": {
+        "method": "GET",
+        "url": "{{identidadUrl}}/api/usuarios/{{clienteId}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{clienteToken}}",
+              "type": "string"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/hal+json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.unset(\"mascotasHref\");"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Formato HAL\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/hal+json\"));",
+              "const enlaces = pm.response.json()._links;",
+              "pm.test(\"Enlaces al perfil y a sus mascotas\", () => { pm.expect(enlaces.self.href).to.be.a(\"string\").and.not.be.empty; pm.expect(enlaces.mascotas.href).to.be.a(\"string\").and.not.be.empty; });",
+              "if (pm.response.code === 200 && enlaces?.mascotas?.href) pm.collectionVariables.set(\"mascotasHref\", enlaces.mascotas.href);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Seguir el enlace HAL a las mascotas",
+      "request": {
+        "method": "GET",
+        "url": "{{mascotasHref}}",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{clienteToken}}",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"El enlace devuelve un listado de mascotas\", () => pm.expect(pm.response.json()).to.be.an(\"array\"));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "identidadUrl",
+      "value": "http://127.0.0.1:8081"
+    }
+  ]
+}
