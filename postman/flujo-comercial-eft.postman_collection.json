@@ -1,0 +1,1825 @@
+{
+  "info": {
+    "name": "PETSALUD EFT · Flujo comercial",
+    "description": "Flujo comercial del EFT. Ejecuta la colección completa en orden contra la base local de demostración.\n\nCompleta adminEmail y adminPassword con una cuenta ADMIN existente. Ajusta baseUrl si el backend principal usa otro puerto. Usa variables locales para las contraseñas y deja las cookies habilitadas. Para Postman CLI puedes usar --bail --no-report-events.\n\nCada ejecución crea un cliente, dos sucursales, un producto, un servicio y un proveedor de demostración. Los registros se mantienen en la base. La venta mixta cuesta $9.200, descuenta dos unidades de la sucursal de venta y abona nueve puntos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Flujo comercial",
+      "item": [
+        {
+          "name": "Inicializar ejecución y obtener CSRF",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const key of [\"adminEmail\", \"adminPassword\"]) {",
+                  "    if (!pm.variables.get(key)) throw new Error(\"Completa la variable \" + key);",
+                  "}",
+                  "const runId = pm.variables.replaceIn(\"{{$guid}}\");",
+                  "pm.collectionVariables.set(\"runId\", runId);",
+                  "pm.collectionVariables.set(\"clienteEmail\", \"eft-comercial-\" + runId + \"@petsalud.test\");",
+                  "pm.collectionVariables.set(\"clientePassword\", \"Eft-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar cliente de demostración",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/usuarios/registro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "registro"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\",\n  \"nombre\": \"Cliente EFT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"clienteId\", pm.response.json().id);",
+                  "pm.test(\"La cuenta tiene rol CLIENTE\", () => {",
+                  "pm.expect(pm.response.json().rol).to.eql(\"CLIENTE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para crear sucursal de venta",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear sucursal de venta",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Venta EFT {{runId}}\",\n  \"direccion\": \"Calle de prueba 1\",\n  \"comuna\": \"Santiago\",\n  \"region\": \"Metropolitana\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"sucursalId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para crear sucursal de referencia",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear sucursal de referencia",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Referencia EFT {{runId}}\",\n  \"direccion\": \"Calle de prueba 2\",\n  \"comuna\": \"Valparaíso\",\n  \"region\": \"Valparaíso\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"sucursalReferenciaId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para crear producto",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear producto de demostración",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/productos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "productos"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Alimento EFT {{runId}}\",\n  \"categoria\": \"Alimentos\",\n  \"precio\": 2500,\n  \"stock\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"productoId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para crear servicio",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear servicio de demostración",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/servicios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "servicios"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Consulta EFT {{runId}}\",\n  \"precio\": 4200\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"servicioId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para fijar stock de venta",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Fijar cinco unidades en la sucursal de venta",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalId}}/stock/{{productoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalId}}",
+                "stock",
+                "{{productoId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cantidad\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El stock inicial de venta es cinco\", () => {",
+                  "pm.expect(pm.response.json().cantidad).to.eql(5);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para fijar stock de referencia",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Fijar ocho unidades en la sucursal de referencia",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalReferenciaId}}/stock/{{productoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalReferenciaId}}",
+                "stock",
+                "{{productoId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cantidad\": 8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El stock inicial de referencia es ocho\", () => {",
+                  "pm.expect(pm.response.json().cantidad).to.eql(8);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para crear proveedor",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear proveedor de demostración",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/proveedores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "proveedores"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Distribuidora EFT {{runId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"proveedorId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para configurar reposición",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Configurar umbral y cantidad de reposición",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalId}}/stock/{{productoId}}/reposicion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalId}}",
+                "stock",
+                "{{productoId}}",
+                "reposicion"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"proveedorId\": \"{{proveedorId}}\",\n  \"umbral\": 5,\n  \"cantidadPedido\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"La regla usa umbral cinco y lote diez\", () => {",
+                  "const regla = pm.response.json();",
+                  "pm.expect(regla.umbral).to.eql(5);",
+                  "pm.expect(regla.cantidadPedido).to.eql(10);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar que no hay pedidos al estar en el umbral",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalId}}/pedidos-proveedor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalId}}",
+                "pedidos-proveedor"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"No hay pedidos al llegar exactamente al umbral\", () => {",
+                  "pm.expect(pm.response.json()).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar saldo inicial del cliente",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/recompensas/usuario/{{clienteId}}/saldo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "recompensas",
+                "usuario",
+                "{{clienteId}}",
+                "saldo"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El cliente empieza con cero puntos\", () => {",
+                  "pm.expect(pm.response.json().puntos).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF del cliente para registrar venta",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar venta mixta de dos productos y un servicio",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas?usuarioId={{clienteId}}&sucursalId={{sucursalId}}&servicioId={{servicioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ventas"
+              ],
+              "query": [
+                {
+                  "key": "usuarioId",
+                  "value": "{{clienteId}}"
+                },
+                {
+                  "key": "sucursalId",
+                  "value": "{{sucursalId}}"
+                },
+                {
+                  "key": "servicioId",
+                  "value": "{{servicioId}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  \"{{productoId}}\",\n  \"{{productoId}}\"\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"ventaId\", pm.response.json().id);",
+                  "pm.collectionVariables.set(\"fechaVenta\", pm.response.json().fecha.slice(0, 10));",
+                  "pm.test(\"Venta por $9.200 para la sucursal y el cliente correctos\", () => {",
+                  "const venta = pm.response.json();",
+                  "pm.expect(venta.total).to.eql(9200);",
+                  "pm.expect(venta.sucursal.id).to.eql(Number(pm.collectionVariables.get(\"sucursalId\")));",
+                  "pm.expect(venta.usuario.id).to.eql(Number(pm.collectionVariables.get(\"clienteId\")));",
+                  "pm.expect(venta.productos.map(producto => producto.id)).to.eql(Array(2).fill(Number(pm.collectionVariables.get(\"productoId\"))));",
+                  "pm.expect(venta.servicios.map(servicio => servicio.id)).to.eql([Number(pm.collectionVariables.get(\"servicioId\"))]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF del cliente para probar stock insuficiente",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar una venta que supera el stock disponible",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/ventas?usuarioId={{clienteId}}&sucursalId={{sucursalId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ventas"
+              ],
+              "query": [
+                {
+                  "key": "usuarioId",
+                  "value": "{{clienteId}}"
+                },
+                {
+                  "key": "sucursalId",
+                  "value": "{{sucursalId}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  \"{{productoId}}\",\n  \"{{productoId}}\",\n  \"{{productoId}}\",\n  \"{{productoId}}\"\n]",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Stock insuficiente devuelve 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar descuento de stock en la sucursal de venta",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalId}}/stock/{{productoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalId}}",
+                "stock",
+                "{{productoId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El stock de venta bajó de cinco a tres\", () => {",
+                  "pm.expect(pm.response.json().cantidad).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar stock intacto en la otra sucursal",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalReferenciaId}}/stock/{{productoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalReferenciaId}}",
+                "stock",
+                "{{productoId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"La otra sucursal conserva ocho unidades\", () => {",
+                  "pm.expect(pm.response.json().cantidad).to.eql(8);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar el pedido automático al proveedor",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalId}}/pedidos-proveedor",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalId}}",
+                "pedidos-proveedor"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Existe un único pedido pendiente de diez unidades\", () => {",
+                  "const lista = pm.response.json();",
+                  "pm.expect(lista).to.have.lengthOf(1);",
+                  "const pedido = lista[0];",
+                  "pm.expect(pedido.estado).to.eql(\"PENDIENTE\");",
+                  "pm.expect(pedido.cantidad).to.eql(10);",
+                  "pm.expect(pedido.proveedorId).to.eql(Number(pm.collectionVariables.get(\"proveedorId\")));",
+                  "pm.expect(pedido.productoId).to.eql(Number(pm.collectionVariables.get(\"productoId\")));",
+                  "pm.expect(pedido.sucursalId).to.eql(Number(pm.collectionVariables.get(\"sucursalId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar los puntos abonados al cliente",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/recompensas/usuario/{{clienteId}}/saldo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "recompensas",
+                "usuario",
+                "{{clienteId}}",
+                "saldo"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"La venta confirmada abona nueve puntos\", () => {",
+                  "pm.expect(pm.response.json().puntos).to.eql(9);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar que el abono se vincula a la venta",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/recompensas/usuario/{{clienteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "recompensas",
+                "usuario",
+                "{{clienteId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Solo hay un abono y pertenece a la venta confirmada\", () => {",
+                  "const abonos = pm.response.json();",
+                  "pm.expect(abonos).to.have.lengthOf(1);",
+                  "pm.expect(abonos[0].venta.id).to.eql(Number(pm.collectionVariables.get(\"ventaId\")));",
+                  "pm.expect(abonos[0].puntos).to.eql(9);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verificar demanda y compras del día por sucursal",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reportes/ventas?sucursalId={{sucursalId}}&desde={{fechaVenta}}&hasta={{fechaVenta}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "ventas"
+              ],
+              "query": [
+                {
+                  "key": "sucursalId",
+                  "value": "{{sucursalId}}"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{fechaVenta}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{fechaVenta}}"
+                }
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El reporte contiene dos productos vendidos, un servicio y una compra de $9.200\", () => {",
+                  "const reporte = pm.response.json();",
+                  "const producto = reporte.productos.find(item => item.id === Number(pm.collectionVariables.get(\"productoId\")));",
+                  "const servicio = reporte.servicios.find(item => item.id === Number(pm.collectionVariables.get(\"servicioId\")));",
+                  "pm.expect(producto.unidades).to.eql(2);",
+                  "pm.expect(servicio.unidades).to.eql(1);",
+                  "pm.expect(reporte.tendenciaDiaria).to.deep.eql([{",
+                  "    fecha: pm.collectionVariables.get(\"fechaVenta\"), compras: 1, monto: 9200",
+                  "}]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprobar que el reporte de la otra sucursal está vacío",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/reportes/ventas?sucursalId={{sucursalReferenciaId}}&desde={{fechaVenta}}&hasta={{fechaVenta}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "ventas"
+              ],
+              "query": [
+                {
+                  "key": "sucursalId",
+                  "value": "{{sucursalReferenciaId}}"
+                },
+                {
+                  "key": "desde",
+                  "value": "{{fechaVenta}}"
+                },
+                {
+                  "key": "hasta",
+                  "value": "{{fechaVenta}}"
+                }
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El reporte excluye la venta realizada en otra sucursal\", () => {",
+                  "const reporte = pm.response.json();",
+                  "pm.expect(reporte.productos).to.be.empty;",
+                  "pm.expect(reporte.servicios).to.be.empty;",
+                  "pm.expect(reporte.tendenciaDiaria).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
