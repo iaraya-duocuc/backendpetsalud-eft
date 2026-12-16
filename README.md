@@ -1,37 +1,67 @@
 # PETSALUD EFT
 
-## Arranque local
+Requiere Java 17+, Docker y Postman. Ejecuta los comandos desde la raíz del repositorio.
 
-Requiere Java 17+, Docker y Postman. Ejecuta desde la raíz del repositorio.
+## 1. Inicia MySQL
 
 ```bash
 docker build -t petsalud-db ./db_petsalud
 docker run -d --name petsalud-db -p 127.0.0.1:3306:3306 petsalud-db
-export PETSALUD_JWT_SECRET="$(openssl rand -base64 32)"
 ```
 
-Usa el mismo valor de `PETSALUD_JWT_SECRET` en las dos terminales. Con MySQL listo, inicia el backend principal en el puerto 8080. El intervalo de dos segundos permite comprobar el recordatorio con la colección clínica.
+El Dockerfile crea `letrasypapeles_db` y el usuario con el que se conecta el backend. Si el contenedor ya existe y está detenido, ejecuta `docker start petsalud-db`. Consulta `docker logs petsalud-db` para comprobar que MySQL está listo.
+
+## 2. Inicia ambos servicios
+
+Genera una clave una sola vez con `openssl rand -base64 32`. Usa el mismo valor de `PETSALUD_JWT_SECRET` en ambas terminales.
+
+**Terminal 1 · Backend principal (8080)**
 
 ```bash
+export PETSALUD_JWT_SECRET='<clave generada>'
 PETSALUD_RECORDATORIOS_CRON='*/2 * * * * *' sh ./mvnw spring-boot:run
 ```
 
-En la otra terminal, inicia Identidad en el puerto 8081.
+El intervalo de dos segundos permite comprobar el recordatorio en la colección clínica.
+
+**Terminal 2 · Identidad (8081)**
 
 ```bash
+export PETSALUD_JWT_SECRET='<misma clave>'
 sh ./mvnw -f identidad/pom.xml package
 java -jar identidad/target/identidad-0.0.1-SNAPSHOT.jar \
   --spring.config.additional-location=file:./src/main/resources/application.properties
 ```
 
-## Flujos en Postman
+## 3. Crea las cuentas de prueba
+
+Con el backend iniciado, abre tu cliente MySQL y conéctate a `127.0.0.1:3306`, base `letrasypapeles_db`, con el usuario y la contraseña del Dockerfile. Pega este SQL una sola vez. Si solo ejecutas el flujo comercial, basta el primer `INSERT`.
+
+```sql
+INSERT INTO usuarios (email, password, rol)
+VALUES ('admin@petsalud.test', '$2y$10$wbxULU4MkmYI04nz7yF5B.wEcMVKTp92W1GiXGOBneGmw69q3Kj3K', 'ADMIN');
+
+INSERT INTO usuarios (email, password, rol)
+VALUES ('vet@petsalud.test', '$2y$10$w/Jwd9f4M5s04HTmHmHkTecVJtLTqL1BRoTnpLomjcqVQgFbPoljy', 'VETERINARIO');
+
+SELECT id AS veterinarioId FROM usuarios WHERE email = 'vet@petsalud.test';
+```
+
+| Variables de Postman | Correo | Contraseña de prueba |
+|---|---|---|
+| `adminEmail` / `adminPassword` | `admin@petsalud.test` | `1234` |
+| `veterinarioEmail` / `veterinarioPassword` | `vet@petsalud.test` | `1234` |
+
+Para el flujo clínico, copia el ID devuelto por el `SELECT` en `veterinarioId`. Las colecciones crean su propio cliente. Usa estas cuentas solo en la base de demostración.
+
+## 4. Ejecuta las colecciones de Postman
 
 | Colección | Variables de cuenta | Verificación |
 |---|---|---|
 | [Flujo clínico](postman/flujo-clinico-eft.postman_collection.json) | `adminEmail`, `adminPassword`, `veterinarioEmail`, `veterinarioPassword`, `veterinarioId` | Disponibilidad, cita, doble reserva, expediente y recordatorio. |
 | [Flujo comercial](postman/flujo-comercial-eft.postman_collection.json) | `adminEmail`, `adminPassword` | Venta, stock por sucursal, reposición, puntos y reporte. |
 
-Importa la colección, completa las variables con cuentas de demostración y usa **Run collection**. En una base vacía, carga primero las cuentas `ADMIN` y `VETERINARIO` en `usuarios` con contraseñas BCrypt. Las colecciones crean su propio cliente, obtienen los JWT de Identidad y conservan los datos de la ejecución. Ajusta `baseUrl` e `identidadUrl` si cambias los puertos.
+Importa la colección, completa las variables con las contraseñas originales y selecciona **Run collection**. Postman obtiene los JWT de Identidad y conserva los datos de demostración de cada ejecución. Ajusta `baseUrl` e `identidadUrl` si cambias los puertos.
 
 ### Permisos en Identidad
 
