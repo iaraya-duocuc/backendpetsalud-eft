@@ -1,7 +1,9 @@
 package com.petsalud.backendpetsalud.repository;
 
 import com.petsalud.backendpetsalud.entity.Venta;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -9,9 +11,14 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface VentaRepository extends JpaRepository<Venta, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select venta from Venta venta where venta.id = :id")
+    Optional<Venta> buscarParaActualizar(@Param("id") Long id);
+
     List<Venta> findByUsuarioId(Long usuarioId);
     List<Venta> findByFechaBetween(LocalDateTime inicio, LocalDateTime fin);
 

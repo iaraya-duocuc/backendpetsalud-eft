@@ -51,6 +51,10 @@ Como `ADMIN`, crea un proveedor con `POST /api/proveedores` y el JSON `{"nombre"
 
 Consulta `GET /api/sucursales/{sucursalId}/pedidos-proveedor`. Se genera un pedido pendiente cuando la existencia queda por debajo del umbral. Confirma su recepción con `PUT /api/sucursales/{sucursalId}/pedidos-proveedor/{pedidoId}/recepcion` para sumar las unidades. Usa HTTP Basic y, antes de escribir, obtén la cookie y el token en `GET /api/sucursales/csrf`.
 
+## Fidelización
+
+Cada venta confirmada a un cliente abona un punto por cada $1.000 completos, incluidos los servicios vendidos. Consulta `GET /api/recompensas/usuario/{id}/saldo` para ver los puntos y `GET /api/recompensas/usuario/{id}` para ver los movimientos. Usa HTTP Basic como titular o `ADMIN`.
+
 ## Identidad y perfiles
 
 Con MySQL en ejecución, estos comandos inician un solo servicio para usuarios y mascotas en el puerto 8081. No hace falta iniciar el backend principal.

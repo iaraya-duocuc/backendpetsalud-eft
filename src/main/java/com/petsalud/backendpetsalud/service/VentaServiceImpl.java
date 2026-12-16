@@ -37,11 +37,12 @@ public class VentaServiceImpl implements VentaService {
     private final StockSucursalRepository stockSucursal;
     private final ReposicionService reposicion;
     private final ServicioClinicaRepository servicios;
+    private final RecompensaService recompensas;
 
     public VentaServiceImpl(VentaRepository ventaRepository, UsuarioRepository usuarioRepository,
                             ProductoRepository productoRepository, SucursalRepository sucursales,
                             StockSucursalRepository stockSucursal, ReposicionService reposicion,
-                            ServicioClinicaRepository servicios) {
+                            ServicioClinicaRepository servicios, RecompensaService recompensas) {
         this.ventaRepository = ventaRepository;
         this.usuarioRepository = usuarioRepository;
         this.productoRepository = productoRepository;
@@ -49,6 +50,7 @@ public class VentaServiceImpl implements VentaService {
         this.stockSucursal = stockSucursal;
         this.reposicion = reposicion;
         this.servicios = servicios;
+        this.recompensas = recompensas;
     }
 
     @Override
@@ -110,7 +112,9 @@ public class VentaServiceImpl implements VentaService {
                 .total(total)
                 .fecha(LocalDateTime.now())
                 .build();
-        return ventaRepository.save(venta);
+        Venta confirmada = ventaRepository.save(venta);
+        recompensas.abonarPorVenta(confirmada.getId());
+        return confirmada;
     }
 
     @Override

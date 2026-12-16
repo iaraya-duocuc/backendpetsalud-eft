@@ -1,6 +1,7 @@
 package com.petsalud.backendpetsalud.entity;
 
 
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -30,5 +31,11 @@ public class Recompensa {
     // Relaciones
     @ManyToOne
     @JoinColumn(name = "usuario_id")
+    @JsonIncludeProperties({"id", "nombre", "apellido"})
     private Usuario usuario;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "venta_id", unique = true)
+    @JsonIncludeProperties("id")
+    private Venta venta;
 }

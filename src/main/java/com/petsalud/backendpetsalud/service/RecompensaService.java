@@ -10,4 +10,6 @@ public interface RecompensaService {
     Optional<Recompensa> obtenerRecompensaPorId(Long id);
     List<Recompensa> listarRecompensasPorUsuario(Long usuarioId);
     void eliminarRecompensa(Long id);
+    void abonarPorVenta(Long ventaId);
+    long consultarSaldo(Long usuarioId);
 }
