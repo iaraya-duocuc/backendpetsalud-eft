@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "PETSALUD EFT · Flujo comercial",
-    "description": "Flujo comercial del EFT. Ejecuta la colección completa en orden contra una base local de demostración.\n\n1. Inicia Identidad y el backend principal con la misma clave PETSALUD_JWT_SECRET y la misma base MySQL. Ajusta identidadUrl y baseUrl si los puertos difieren.\n2. Completa adminEmail y adminPassword con cuentas existentes. Guarda las contraseñas en variables locales.\n3. La colección obtiene los JWT de Identidad y autentica las solicitudes al backend principal mediante Bearer. Crea datos de demostración durante cada ejecución. Verifica una venta mixta de $9.200, el descuento por sucursal, la reposición, nueve puntos y el reporte.",
+    "description": "Flujo comercial del EFT. Ejecuta el flujo en orden con Run collection o pulsa Send en cada solicitud.\n\n1. Inicia Identidad y el backend principal con la misma clave PETSALUD_JWT_SECRET y la misma base MySQL. Ajusta identidadUrl y baseUrl si los puertos difieren.\n2. Completa adminEmail y adminPassword con cuentas existentes. Guarda las contraseñas en variables locales.\n3. La colección obtiene los JWT de Identidad y autentica las solicitudes al backend principal mediante Bearer. Crea datos de demostración durante cada ejecución. Verifica una venta mixta de $9.200, el descuento por sucursal, la reposición, nueve puntos y el reporte.\n\nCon Send, empieza por el paso 01 y sigue el orden de la lista. Los pasos 01 y 03 guardan adminToken y clienteToken, respectivamente, en Variables de la colección.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -24,6 +24,16 @@
       "key": "adminPassword",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clienteToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -31,7 +41,7 @@
       "name": "Flujo comercial",
       "item": [
         {
-          "name": "Iniciar sesión como administrador en Identidad",
+          "name": "01. Iniciar sesión como administrador en Identidad",
           "request": {
             "method": "POST",
             "url": {
@@ -69,6 +79,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.collectionVariables.set(\"adminToken\", \"\");",
                   "for (const key of [\"adminEmail\", \"adminPassword\"]) {",
                   "    if (!pm.variables.get(key)) throw new Error(\"Completa la variable \" + key);",
                   "}",
@@ -90,14 +101,14 @@
                   "    pm.expect(resultado.tokenType).to.eql(\"Bearer\");",
                   "    pm.expect(resultado.token).to.be.a(\"string\").and.match(/^[^.]+\\.[^.]+\\.[^.]+$/);",
                   "});",
-                  "pm.variables.set(\"adminToken\", resultado.token);"
+                  "if (pm.response.code === 200 && typeof resultado.token === \"string\") pm.collectionVariables.set(\"adminToken\", resultado.token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Registrar cliente de demostración",
+          "name": "02. Registrar cliente de demostración",
           "request": {
             "method": "POST",
             "url": {
@@ -147,7 +158,7 @@
           ]
         },
         {
-          "name": "Iniciar sesión como cliente en Identidad",
+          "name": "03. Iniciar sesión como cliente en Identidad",
           "request": {
             "method": "POST",
             "url": {
@@ -181,6 +192,15 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"clienteToken\", \"\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -191,14 +211,14 @@
                   "    pm.expect(resultado.tokenType).to.eql(\"Bearer\");",
                   "    pm.expect(resultado.token).to.be.a(\"string\").and.match(/^[^.]+\\.[^.]+\\.[^.]+$/);",
                   "});",
-                  "pm.variables.set(\"clienteToken\", resultado.token);"
+                  "if (pm.response.code === 200 && typeof resultado.token === \"string\") pm.collectionVariables.set(\"clienteToken\", resultado.token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Crear sucursal de venta",
+          "name": "04. Crear sucursal de venta",
           "request": {
             "method": "POST",
             "url": {
@@ -251,7 +271,7 @@
           ]
         },
         {
-          "name": "Crear sucursal de referencia",
+          "name": "05. Crear sucursal de referencia",
           "request": {
             "method": "POST",
             "url": {
@@ -304,7 +324,7 @@
           ]
         },
         {
-          "name": "Crear producto de demostración",
+          "name": "06. Crear producto de demostración",
           "request": {
             "method": "POST",
             "url": {
@@ -357,7 +377,7 @@
           ]
         },
         {
-          "name": "Crear servicio de demostración",
+          "name": "07. Crear servicio de demostración",
           "request": {
             "method": "POST",
             "url": {
@@ -410,7 +430,7 @@
           ]
         },
         {
-          "name": "Fijar cinco unidades en la sucursal de venta",
+          "name": "08. Fijar cinco unidades en la sucursal de venta",
           "request": {
             "method": "PUT",
             "url": {
@@ -468,7 +488,7 @@
           ]
         },
         {
-          "name": "Fijar ocho unidades en la sucursal de referencia",
+          "name": "09. Fijar ocho unidades en la sucursal de referencia",
           "request": {
             "method": "PUT",
             "url": {
@@ -526,7 +546,7 @@
           ]
         },
         {
-          "name": "Crear proveedor de demostración",
+          "name": "10. Crear proveedor de demostración",
           "request": {
             "method": "POST",
             "url": {
@@ -579,7 +599,7 @@
           ]
         },
         {
-          "name": "Configurar umbral y cantidad de reposición",
+          "name": "11. Configurar umbral y cantidad de reposición",
           "request": {
             "method": "PUT",
             "url": {
@@ -640,7 +660,7 @@
           ]
         },
         {
-          "name": "Comprobar que no hay pedidos al estar en el umbral",
+          "name": "12. Comprobar que no hay pedidos al estar en el umbral",
           "request": {
             "method": "GET",
             "url": {
@@ -683,7 +703,7 @@
           ]
         },
         {
-          "name": "Comprobar saldo inicial del cliente",
+          "name": "13. Comprobar saldo inicial del cliente",
           "request": {
             "method": "GET",
             "url": {
@@ -727,7 +747,7 @@
           ]
         },
         {
-          "name": "Registrar venta mixta de dos productos y un servicio",
+          "name": "14. Registrar venta mixta de dos productos y un servicio",
           "request": {
             "method": "POST",
             "url": {
@@ -803,7 +823,7 @@
           ]
         },
         {
-          "name": "Rechazar una venta que supera el stock disponible",
+          "name": "15. Rechazar una venta que supera el stock disponible",
           "request": {
             "method": "POST",
             "url": {
@@ -865,7 +885,7 @@
           ]
         },
         {
-          "name": "Verificar descuento de stock en la sucursal de venta",
+          "name": "16. Verificar descuento de stock en la sucursal de venta",
           "request": {
             "method": "GET",
             "url": {
@@ -909,7 +929,7 @@
           ]
         },
         {
-          "name": "Verificar stock intacto en la otra sucursal",
+          "name": "17. Verificar stock intacto en la otra sucursal",
           "request": {
             "method": "GET",
             "url": {
@@ -953,7 +973,7 @@
           ]
         },
         {
-          "name": "Verificar el pedido automático al proveedor",
+          "name": "18. Verificar el pedido automático al proveedor",
           "request": {
             "method": "GET",
             "url": {
@@ -1003,7 +1023,7 @@
           ]
         },
         {
-          "name": "Verificar los puntos abonados al cliente",
+          "name": "19. Verificar los puntos abonados al cliente",
           "request": {
             "method": "GET",
             "url": {
@@ -1047,7 +1067,7 @@
           ]
         },
         {
-          "name": "Verificar que el abono se vincula a la venta",
+          "name": "20. Verificar que el abono se vincula a la venta",
           "request": {
             "method": "GET",
             "url": {
@@ -1093,7 +1113,7 @@
           ]
         },
         {
-          "name": "Verificar demanda y compras del día por sucursal",
+          "name": "21. Verificar demanda y compras del día por sucursal",
           "request": {
             "method": "GET",
             "url": {
@@ -1156,7 +1176,7 @@
           ]
         },
         {
-          "name": "Comprobar que el reporte de la otra sucursal está vacío",
+          "name": "22. Comprobar que el reporte de la otra sucursal está vacío",
           "request": {
             "method": "GET",
             "url": {

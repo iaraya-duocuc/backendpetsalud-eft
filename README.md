@@ -63,6 +63,8 @@ Para el flujo clínico, copia el ID devuelto por el `SELECT` en `veterinarioId`.
 
 Importa la colección, completa las variables con las contraseñas originales y selecciona **Run collection**. Postman obtiene los JWT de Identidad y conserva los datos de demostración de cada ejecución. Ajusta `baseUrl` e `identidadUrl` si cambias los puertos.
 
+Para recorrer cualquiera de los dos flujos paso a paso, usa **Send** desde la solicitud 01 y sigue la numeración. Cada inicio de sesión guarda su JWT en **Variables**. Si el recordatorio aún no aparece, espera unos segundos y repite la consulta.
+
 ### Permisos en Identidad
 
 | Rol | Acceso |

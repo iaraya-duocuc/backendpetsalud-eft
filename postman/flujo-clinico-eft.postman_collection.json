@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "PETSALUD EFT · Flujo clínico",
-    "description": "Flujo clínico del EFT. Ejecuta la colección completa en orden contra una base local de demostración.\n\n1. Inicia Identidad y el backend principal con la misma clave PETSALUD_JWT_SECRET y la misma base MySQL. Ajusta identidadUrl y baseUrl si los puertos difieren.\n2. Completa adminEmail, adminPassword, veterinarioEmail, veterinarioPassword y veterinarioId con cuentas existentes. Guarda las contraseñas en variables locales.\n3. La colección obtiene los JWT de Identidad y autentica las solicitudes al backend principal mediante Bearer. Crea datos de demostración durante cada ejecución. Para comprobar el recordatorio durante la ejecución, inicia el backend principal con PETSALUD_RECORDATORIOS_CRON='*/2 * * * * *'. Simula la atención de una cita y comprueba el aviso del dueño.",
+    "description": "Flujo clínico del EFT. Ejecuta el flujo en orden con Run collection o pulsa Send en cada solicitud.\n\n1. Inicia Identidad y el backend principal con la misma clave PETSALUD_JWT_SECRET y la misma base MySQL. Ajusta identidadUrl y baseUrl si los puertos difieren.\n2. Completa adminEmail, adminPassword, veterinarioEmail, veterinarioPassword y veterinarioId con cuentas existentes. Guarda las contraseñas en variables locales.\n3. La colección obtiene los JWT de Identidad y autentica las solicitudes al backend principal mediante Bearer. Crea datos de demostración durante cada ejecución. Para comprobar el recordatorio durante la ejecución, inicia el backend principal con PETSALUD_RECORDATORIOS_CRON='*/2 * * * * *'. Simula la atención de una cita y comprueba el aviso del dueño.\n\nCon Send, empieza por el inicio de sesión del administrador. Tras cada inicio de sesión, el JWT queda en Variables (adminToken, veterinarioToken o clienteToken). Si publicar el horario devuelve 409, pulsa Send en la misma solicitud para probar el siguiente bloque. Si el recordatorio aún no aparece, espera unos segundos y repite su consulta antes de marcarlo como leído.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -39,6 +39,21 @@
       "key": "veterinarioId",
       "value": "",
       "type": "string"
+    },
+    {
+      "key": "adminToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "veterinarioToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "clienteToken",
+      "value": "",
+      "type": "string"
     }
   ],
   "item": [
@@ -46,7 +61,7 @@
       "name": "Flujo clínico",
       "item": [
         {
-          "name": "Iniciar sesión como administrador en Identidad",
+          "name": "01. Iniciar sesión como administrador en Identidad",
           "request": {
             "method": "POST",
             "url": {
@@ -84,6 +99,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.collectionVariables.set(\"adminToken\", \"\");",
                   "for (const key of [\"adminEmail\", \"adminPassword\", \"veterinarioEmail\", \"veterinarioPassword\", \"veterinarioId\"]) {",
                   "    if (!pm.variables.get(key)) throw new Error(\"Completa la variable \" + key);",
                   "}",
@@ -118,14 +134,14 @@
                   "    pm.expect(resultado.tokenType).to.eql(\"Bearer\");",
                   "    pm.expect(resultado.token).to.be.a(\"string\").and.match(/^[^.]+\\.[^.]+\\.[^.]+$/);",
                   "});",
-                  "pm.variables.set(\"adminToken\", resultado.token);"
+                  "if (pm.response.code === 200 && typeof resultado.token === \"string\") pm.collectionVariables.set(\"adminToken\", resultado.token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Iniciar sesión como veterinario en Identidad",
+          "name": "02. Iniciar sesión como veterinario en Identidad",
           "request": {
             "method": "POST",
             "url": {
@@ -159,6 +175,15 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"veterinarioToken\", \"\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -169,14 +194,14 @@
                   "    pm.expect(resultado.tokenType).to.eql(\"Bearer\");",
                   "    pm.expect(resultado.token).to.be.a(\"string\").and.match(/^[^.]+\\.[^.]+\\.[^.]+$/);",
                   "});",
-                  "pm.variables.set(\"veterinarioToken\", resultado.token);"
+                  "if (pm.response.code === 200 && typeof resultado.token === \"string\") pm.collectionVariables.set(\"veterinarioToken\", resultado.token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Registrar cliente de demostración",
+          "name": "03. Registrar cliente de demostración",
           "request": {
             "method": "POST",
             "url": {
@@ -225,7 +250,7 @@
           ]
         },
         {
-          "name": "Iniciar sesión como cliente en Identidad",
+          "name": "04. Iniciar sesión como cliente en Identidad",
           "request": {
             "method": "POST",
             "url": {
@@ -259,6 +284,15 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"clienteToken\", \"\");"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -269,14 +303,14 @@
                   "    pm.expect(resultado.tokenType).to.eql(\"Bearer\");",
                   "    pm.expect(resultado.token).to.be.a(\"string\").and.match(/^[^.]+\\.[^.]+\\.[^.]+$/);",
                   "});",
-                  "pm.variables.set(\"clienteToken\", resultado.token);"
+                  "if (pm.response.code === 200 && typeof resultado.token === \"string\") pm.collectionVariables.set(\"clienteToken\", resultado.token);"
                 ]
               }
             }
           ]
         },
         {
-          "name": "Registrar mascota del cliente",
+          "name": "05. Registrar mascota del cliente",
           "request": {
             "method": "POST",
             "url": {
@@ -333,7 +367,7 @@
           ]
         },
         {
-          "name": "Crear sucursal de demostración",
+          "name": "06. Crear sucursal de demostración",
           "request": {
             "method": "POST",
             "url": {
@@ -386,7 +420,7 @@
           ]
         },
         {
-          "name": "Publicar horario veterinario",
+          "name": "07. Publicar horario veterinario",
           "request": {
             "method": "POST",
             "url": {
@@ -450,7 +484,7 @@
                   "    const slot = Number(pm.collectionVariables.get(\"slot\"));",
                   "    pm.collectionVariables.set(\"intentosHorario\", intentos + 1);",
                   "    pm.collectionVariables.set(\"slot\", (slot + 1) % 16);",
-                  "    pm.execution.setNextRequest(\"Publicar horario veterinario\");",
+                  "    pm.execution.setNextRequest(pm.info.requestName);",
                   "} else {",
                   "    pm.test(\"La sucursal publicó un bloque disponible\", () => {",
                   "        pm.response.to.have.status(201);",
@@ -465,7 +499,7 @@
           ]
         },
         {
-          "name": "Consultar disponibilidad como cliente",
+          "name": "08. Consultar disponibilidad como cliente",
           "request": {
             "method": "GET",
             "url": {
@@ -518,7 +552,7 @@
           ]
         },
         {
-          "name": "Reservar cita",
+          "name": "09. Reservar cita",
           "request": {
             "method": "POST",
             "url": {
@@ -585,7 +619,7 @@
           ]
         },
         {
-          "name": "Rechazar una segunda reserva del bloque",
+          "name": "10. Rechazar una segunda reserva del bloque",
           "request": {
             "method": "POST",
             "url": {
@@ -645,7 +679,7 @@
           ]
         },
         {
-          "name": "Completar la cita de demostración",
+          "name": "11. Completar la cita de demostración",
           "request": {
             "method": "PUT",
             "url": {
@@ -692,7 +726,7 @@
           ]
         },
         {
-          "name": "Registrar atención y fecha de próximo control",
+          "name": "12. Registrar atención y fecha de próximo control",
           "request": {
             "method": "POST",
             "url": {
@@ -760,7 +794,7 @@
           ]
         },
         {
-          "name": "Consultar historial como dueño",
+          "name": "13. Consultar historial como dueño",
           "request": {
             "method": "GET",
             "url": {
@@ -805,7 +839,7 @@
           ]
         },
         {
-          "name": "Esperar recordatorio en la bandeja del dueño",
+          "name": "14. Esperar recordatorio en la bandeja del dueño",
           "request": {
             "method": "GET",
             "url": {
@@ -860,7 +894,7 @@
           ]
         },
         {
-          "name": "Marcar recordatorio como leído",
+          "name": "15. Marcar recordatorio como leído",
           "request": {
             "method": "PUT",
             "url": {
@@ -900,7 +934,7 @@
           ]
         },
         {
-          "name": "Confirmar que el aviso conserva su estado leído",
+          "name": "16. Confirmar que el aviso conserva su estado leído",
           "request": {
             "method": "GET",
             "url": {
