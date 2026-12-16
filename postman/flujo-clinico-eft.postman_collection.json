@@ -1,0 +1,1358 @@
+{
+  "info": {
+    "name": "PETSALUD EFT · Flujo clínico",
+    "description": "Flujo clínico del EFT. Ejecuta la colección completa en orden contra una base local de demostración.\n\n1. Carga adminEmail, adminPassword, veterinarioEmail, veterinarioPassword y veterinarioId con una cuenta ADMIN y una VETERINARIO existentes en la misma base. Usa variables locales para las contraseñas. Deja baseUrl en http://127.0.0.1:8080 o ajústala al puerto del backend principal.\n2. Inicia MySQL y el backend principal con PETSALUD_RECORDATORIOS_CRON='*/2 * * * * *' para ejecutar la tarea cada dos segundos durante la prueba. En Postman, usa Run collection con cookies habilitadas. Para Postman CLI, usa --delay-request 750 --bail --no-report-events.\n3. El recorrido crea un cliente, una mascota y una sucursal de demostración por ejecución. Simula la atención de la cita reservada, consulta el expediente y comprueba la entrega y lectura del aviso. Los registros quedan en la base de demostración.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "veterinarioEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "veterinarioPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "veterinarioId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Flujo clínico",
+      "item": [
+        {
+          "name": "Inicializar ejecución y obtener CSRF",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "for (const key of [\"adminEmail\", \"adminPassword\", \"veterinarioEmail\", \"veterinarioPassword\", \"veterinarioId\"]) {",
+                  "    if (!pm.variables.get(key)) throw new Error(\"Completa la variable \" + key);",
+                  "}",
+                  "const parts = new Intl.DateTimeFormat(\"en\", {",
+                  "    timeZone: \"America/Santiago\", year: \"numeric\", month: \"numeric\", day: \"numeric\"",
+                  "}).formatToParts(new Date());",
+                  "const datePart = key => Number(parts.find(part => part.type === key).value);",
+                  "const dateAt = delta => new Date(Date.UTC(datePart(\"year\"), datePart(\"month\") - 1, datePart(\"day\") + delta))",
+                  "    .toISOString().slice(0, 10);",
+                  "const runId = pm.variables.replaceIn(\"{{$guid}}\");",
+                  "const slots = 16;",
+                  "const slot = Math.floor(Math.random() * slots);",
+                  "pm.collectionVariables.set(\"runId\", runId);",
+                  "pm.collectionVariables.set(\"clienteEmail\", \"eft-clinico-\" + runId + \"@petsalud.test\");",
+                  "pm.collectionVariables.set(\"clientePassword\", \"Eft-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.collectionVariables.set(\"fechaCita\", dateAt(1));",
+                  "pm.collectionVariables.set(\"slot\", slot);",
+                  "pm.collectionVariables.set(\"intentosHorario\", 0);",
+                  "pm.collectionVariables.set(\"fechaControl\", dateAt(2));",
+                  "pm.collectionVariables.set(\"intentosAviso\", 0);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar cliente de demostración",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/usuarios/registro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "registro"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{clienteEmail}}\",\n  \"password\": \"{{clientePassword}}\",\n  \"nombre\": \"Cliente EFT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const cliente = pm.response.json();",
+                  "pm.test(\"El registro creó una cuenta CLIENTE\", () => pm.expect(cliente.rol).to.eql(\"CLIENTE\"));",
+                  "pm.collectionVariables.set(\"clienteId\", cliente.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF del cliente para registrar mascota",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar mascota del cliente",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/mascotas/propietario/{{clienteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "mascotas",
+                "propietario",
+                "{{clienteId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Luna EFT\",\n  \"especie\": \"Canina\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const mascota = pm.response.json();",
+                  "pm.test(\"La mascota pertenece al cliente\", () => pm.expect(mascota.propietario.id).to.eql(Number(pm.collectionVariables.get(\"clienteId\"))));",
+                  "pm.collectionVariables.set(\"mascotaId\", mascota.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para crear sucursal",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Crear sucursal de demostración",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sucursal EFT {{runId}}\",\n  \"direccion\": \"Calle de prueba 1\",\n  \"comuna\": \"Santiago\",\n  \"region\": \"Metropolitana\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"sucursalId\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para publicar horario",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const slot = Number(pm.collectionVariables.get(\"slot\"));",
+                  "const hora = String(9 + Math.floor(slot / 2)).padStart(2, \"0\");",
+                  "const minuto = slot % 2 === 0 ? \"00\" : \"30\";",
+                  "pm.collectionVariables.set(\"inicio\", pm.collectionVariables.get(\"fechaCita\") + \"T\" + hora + \":\" + minuto + \":00\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publicar horario veterinario",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalId}}/disponibilidad",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalId}}",
+                "disponibilidad"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{adminEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{adminPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"veterinarioId\": \"{{veterinarioId}}\",\n  \"inicio\": \"{{inicio}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const intentos = Number(pm.collectionVariables.get(\"intentosHorario\"));",
+                  "if (pm.response.code === 409 && intentos < 15) {",
+                  "    const slot = Number(pm.collectionVariables.get(\"slot\"));",
+                  "    pm.collectionVariables.set(\"intentosHorario\", intentos + 1);",
+                  "    pm.collectionVariables.set(\"slot\", (slot + 1) % 16);",
+                  "    pm.execution.setNextRequest(\"CSRF para publicar horario\");",
+                  "} else {",
+                  "    pm.test(\"La sucursal publicó un bloque disponible\", () => {",
+                  "        pm.response.to.have.status(201);",
+                  "        const bloque = pm.response.json();",
+                  "        pm.expect(bloque.inicio).to.eql(pm.collectionVariables.get(\"inicio\"));",
+                  "        pm.expect(bloque.sucursalId).to.eql(Number(pm.collectionVariables.get(\"sucursalId\")));",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar disponibilidad como cliente",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/sucursales/{{sucursalId}}/disponibilidad?veterinarioId={{veterinarioId}}&fecha={{fechaCita}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sucursales",
+                "{{sucursalId}}",
+                "disponibilidad"
+              ],
+              "query": [
+                {
+                  "key": "veterinarioId",
+                  "value": "{{veterinarioId}}"
+                },
+                {
+                  "key": "fecha",
+                  "value": "{{fechaCita}}"
+                }
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El bloque publicado aparece como libre\", () => {",
+                  "    pm.expect(pm.response.json().some(bloque => bloque.inicio === pm.collectionVariables.get(\"inicio\"))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para reservar cita",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reservar cita",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas?mascotaId={{mascotaId}}&veterinarioId={{veterinarioId}}&sucursalId={{sucursalId}}&fechaHora={{inicio}}&motivo=Control%20EFT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas"
+              ],
+              "query": [
+                {
+                  "key": "mascotaId",
+                  "value": "{{mascotaId}}"
+                },
+                {
+                  "key": "veterinarioId",
+                  "value": "{{veterinarioId}}"
+                },
+                {
+                  "key": "sucursalId",
+                  "value": "{{sucursalId}}"
+                },
+                {
+                  "key": "fechaHora",
+                  "value": "{{inicio}}"
+                },
+                {
+                  "key": "motivo",
+                  "value": "Control%20EFT"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const cita = pm.response.json();",
+                  "pm.test(\"La cita quedó agendada para la mascota y sucursal\", () => {",
+                  "    pm.expect(cita.estado).to.eql(\"Agendada\");",
+                  "    pm.expect(cita.mascota.id).to.eql(Number(pm.collectionVariables.get(\"mascotaId\")));",
+                  "    pm.expect(cita.sucursal.id).to.eql(Number(pm.collectionVariables.get(\"sucursalId\")));",
+                  "});",
+                  "pm.collectionVariables.set(\"citaId\", cita.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF para comprobar doble reserva",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rechazar una segunda reserva del bloque",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas?mascotaId={{mascotaId}}&veterinarioId={{veterinarioId}}&sucursalId={{sucursalId}}&fechaHora={{inicio}}&motivo=Control%20EFT",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas"
+              ],
+              "query": [
+                {
+                  "key": "mascotaId",
+                  "value": "{{mascotaId}}"
+                },
+                {
+                  "key": "veterinarioId",
+                  "value": "{{veterinarioId}}"
+                },
+                {
+                  "key": "sucursalId",
+                  "value": "{{sucursalId}}"
+                },
+                {
+                  "key": "fechaHora",
+                  "value": "{{inicio}}"
+                },
+                {
+                  "key": "motivo",
+                  "value": "Control%20EFT"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"El horario ocupado devuelve 409\", () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF del veterinario para completar cita",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{veterinarioEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{veterinarioPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Completar la cita de demostración",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/{{citaId}}/estado?estado=Completada",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "{{citaId}}",
+                "estado"
+              ],
+              "query": [
+                {
+                  "key": "estado",
+                  "value": "Completada"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{veterinarioEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{veterinarioPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"La cita quedó completada\", () => pm.expect(pm.response.json().estado).to.eql(\"Completada\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF del veterinario para registrar atención",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{veterinarioEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{veterinarioPassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar atención y fecha de próximo control",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/expedientes?mascotaId={{mascotaId}}&veterinarioId={{veterinarioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expedientes"
+              ],
+              "query": [
+                {
+                  "key": "mascotaId",
+                  "value": "{{mascotaId}}"
+                },
+                {
+                  "key": "veterinarioId",
+                  "value": "{{veterinarioId}}"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{veterinarioEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{veterinarioPassword}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Atención ficticia del EFT\",\n  \"diagnostico\": \"Sin hallazgos\",\n  \"tratamiento\": \"Observación\",\n  \"fechaProximoControl\": \"{{fechaControl}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const expediente = pm.response.json();",
+                  "pm.test(\"El expediente guardó la fecha de seguimiento\", () => {",
+                  "    pm.expect(expediente.fechaProximoControl).to.eql(pm.collectionVariables.get(\"fechaControl\"));",
+                  "    pm.expect(expediente.veterinario.id).to.eql(Number(pm.variables.get(\"veterinarioId\")));",
+                  "});",
+                  "pm.collectionVariables.set(\"expedienteId\", expediente.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar historial como dueño",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/expedientes/mascota/{{mascotaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "expedientes",
+                "mascota",
+                "{{mascotaId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El historial incluye la atención y el próximo control\", () => {",
+                  "    const expediente = pm.response.json().find(item => item.id === Number(pm.collectionVariables.get(\"expedienteId\")));",
+                  "    pm.expect(expediente).to.be.an(\"object\");",
+                  "    pm.expect(expediente.fechaProximoControl).to.eql(pm.collectionVariables.get(\"fechaControl\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Esperar recordatorio en la bandeja del dueño",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notificaciones/usuario/{{clienteId}}/no-leidas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notificaciones",
+                "usuario",
+                "{{clienteId}}",
+                "no-leidas"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const aviso = pm.response.json().find(item => item.mascotaId === Number(pm.collectionVariables.get(\"mascotaId\"))",
+                  "    && item.tipoRecordatorio === \"CONTROL\" && item.fechaRecordatorio === pm.collectionVariables.get(\"fechaControl\"));",
+                  "const intentos = Number(pm.collectionVariables.get(\"intentosAviso\")) + 1;",
+                  "if (!aviso && intentos < 12) {",
+                  "    pm.collectionVariables.set(\"intentosAviso\", intentos);",
+                  "    setTimeout(() => pm.execution.setNextRequest(pm.info.requestName), 1000);",
+                  "} else {",
+                  "    pm.test(\"El dueño recibió el recordatorio automático de control\", () => {",
+                  "        pm.expect(aviso, \"Verifica la configuración del programador de recordatorios\").to.be.an(\"object\");",
+                  "        pm.expect(aviso.usuario.id).to.eql(Number(pm.collectionVariables.get(\"clienteId\")));",
+                  "        pm.expect(aviso.leida).to.be.false;",
+                  "    });",
+                  "    if (aviso) pm.collectionVariables.set(\"notificacionId\", aviso.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CSRF del dueño para marcar aviso leído",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/citas/csrf",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "citas",
+                "csrf"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "const token = pm.response.json();",
+                  "pm.test(\"El backend entregó el token y la cookie CSRF\", () => {",
+                  "    pm.expect(token.headerName).to.eql(\"X-XSRF-TOKEN\");",
+                  "    pm.expect(token.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(pm.response.headers.get(\"Set-Cookie\")).to.include(\"XSRF-TOKEN\");",
+                  "});",
+                  "pm.collectionVariables.set(\"csrfToken\", token.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Marcar recordatorio como leído",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/notificaciones/{{notificacionId}}/leida",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notificaciones",
+                "{{notificacionId}}",
+                "leida"
+              ]
+            },
+            "header": [
+              {
+                "key": "X-XSRF-TOKEN",
+                "value": "{{csrfToken}}"
+              }
+            ],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmar que el aviso conserva su estado leído",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notificaciones/{{notificacionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notificaciones",
+                "{{notificacionId}}"
+              ]
+            },
+            "header": [],
+            "auth": {
+              "type": "basic",
+              "basic": [
+                {
+                  "key": "username",
+                  "value": "{{clienteEmail}}",
+                  "type": "string"
+                },
+                {
+                  "key": "password",
+                  "value": "{{clientePassword}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código HTTP esperado\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"El recordatorio permanece en la bandeja como leído\", () => pm.expect(pm.response.json().leida).to.be.true);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
