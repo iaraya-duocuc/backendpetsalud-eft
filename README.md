@@ -95,6 +95,15 @@ sh ./mvnw test
 sh ./mvnw -f identidad/pom.xml test
 ```
 
+Para medir la cobertura con JaCoCo, ejecuta:
+
+```bash
+sh ./mvnw clean verify
+sh ./mvnw -f identidad/pom.xml clean verify
+```
+
+Abre el informe HTML del [backend principal](target/site/jacoco/index.html) o de [Identidad](identidad/target/site/jacoco/index.html). Cada carpeta de informe incluye también `jacoco.xml` y `jacoco.csv`.
+
 Importa la [colección clínica del EFT](postman/flujo-clinico-eft.postman_collection.json) y ejecútala en orden contra una base de demostración. Completa sus variables de administrador y veterinario. Para comprobar el recordatorio durante la ejecución, inicia el backend con `PETSALUD_RECORDATORIOS_CRON='*/2 * * * * *' sh ./mvnw spring-boot:run`.
 
 Importa la [colección comercial del EFT](postman/flujo-comercial-eft.postman_collection.json), completa las variables del administrador y ejecútala en orden contra una base de demostración. Verifica la venta, el stock, la reposición, los puntos y el reporte por sucursal.
