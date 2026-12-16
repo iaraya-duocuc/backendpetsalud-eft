@@ -61,9 +61,9 @@ Para el flujo clínico, copia el ID devuelto por el `SELECT` en `veterinarioId`.
 | [Flujo clínico](postman/flujo-clinico-eft.postman_collection.json) | `adminEmail`, `adminPassword`, `veterinarioEmail`, `veterinarioPassword`, `veterinarioId` | Disponibilidad, cita, doble reserva, expediente y recordatorio. |
 | [Flujo comercial](postman/flujo-comercial-eft.postman_collection.json) | `adminEmail`, `adminPassword` | Venta, stock por sucursal, reposición, puntos y reporte. |
 
-Importa la colección, completa las variables con las contraseñas originales y selecciona **Run collection**. Postman obtiene los JWT de Identidad y conserva los datos de demostración de cada ejecución. Ajusta `baseUrl` e `identidadUrl` si cambias los puertos.
-
-Para recorrer cualquiera de los dos flujos paso a paso, usa **Send** desde la solicitud 01 y sigue la numeración. Cada inicio de sesión guarda su JWT en **Variables**. Si el recordatorio aún no aparece, espera unos segundos y repite la consulta.
+1. Importa la colección y completa las variables de la tabla. Ajusta `baseUrl` e `identidadUrl` si cambias los puertos.
+2. Abre la solicitud **01** y pulsa **Send**. Continúa con las solicitudes numeradas de la misma colección. Cada inicio de sesión guarda su JWT en **Variables** para que los pasos siguientes lo usen automáticamente.
+3. En el flujo clínico, si el recordatorio aún no aparece, espera unos segundos y vuelve a enviar la consulta de la bandeja.
 
 ### Permisos en Identidad
 
